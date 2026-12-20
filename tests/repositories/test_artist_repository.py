@@ -8,7 +8,7 @@ from dto.artist import Artist
 from tests.factories import ArtistFactory
 
 
-class TestAlbumRepository:
+class TestArtistRepository:
     async def test_get_records_count(self, artist_repo: ArtistRepository, artist: ArtistFactory):
         expected = 1
 

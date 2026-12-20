@@ -8,5 +8,5 @@ class Genre(ToDictMixin):
     """
     Класс сущности <<Жанр>>
     """
-    name: str
-    description: str
+    name: str           = "name_placeholder"
+    description: str    = "description_placeholder"
