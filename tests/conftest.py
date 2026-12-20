@@ -10,6 +10,7 @@ from sqlalchemy import text
 import tests.factories as factories_module
 
 from core.settings import settings
+from repositories.artist import ArtistRepository
 from repositories.album import AlbumRepository
 from models.base import Base
 
@@ -56,6 +57,11 @@ async def album_repo(db_session: AsyncSession):
     return AlbumRepository(db_session)
 
 
+@pytest_asyncio.fixture
+async def artist_repo(db_session: AsyncSession):
+    return ArtistRepository(db_session)
+
+
 def get_factories_list() -> list[SQLAlchemyModelFactory]:
     factories: list[SQLAlchemyModelFactory] = []
 
@@ -80,6 +86,14 @@ async def set_session(db_session):
 @pytest_asyncio.fixture
 async def album(db_session: AsyncSession):
     instance = factories_module.AlbumFactory()
+    db_session.add(instance)
+    await db_session.commit()
+    return instance
+
+
+@pytest_asyncio.fixture
+async def artist(db_session: AsyncSession):
+    instance = factories_module.ArtistFactory()
     db_session.add(instance)
     await db_session.commit()
     return instance

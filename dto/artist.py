@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from uuid import uuid4
 
 from .base import ToDictMixin
 
@@ -8,9 +9,9 @@ class Artist(ToDictMixin):
     """
     Класс сущности <<Исполнитель>>
     """
-    username: str
-    avatar: str
-    description: str
+    username: str       = field(default_factory=lambda: uuid4().hex)
+    avatar: str         = "/avatar.png"
+    description: str    = "description_placeholder"
 
 
 @dataclass(frozen=True, slots=True)

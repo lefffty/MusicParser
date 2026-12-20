@@ -1,1 +1,0 @@
-SELECT * FROM public.artist_artist ORDER BY id;
