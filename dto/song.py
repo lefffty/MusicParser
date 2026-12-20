@@ -10,8 +10,8 @@ class Song(ToDictMixin):
     """
     Класс сущности <<Песня>>
     """
-    name: str
-    duration: time
+    name: str       = "name_placeholder"
+    duration: time  = time(hour=0, minute=1, second=0)
 
     def to_dict(self) -> MutableMapping[str, str | time]:
         return {

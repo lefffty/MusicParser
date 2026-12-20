@@ -10,9 +10,12 @@ from sqlalchemy import text
 import tests.factories as factories_module
 
 from core.settings import settings
+
 from repositories.artist import ArtistRepository
 from repositories.album import AlbumRepository
 from repositories.genre import GenreRepository
+from repositories.song import SongRepository
+
 from models.base import Base
 
 
@@ -68,6 +71,11 @@ async def genre_repo(db_session: AsyncSession):
     return GenreRepository(db_session)
 
 
+@pytest_asyncio.fixture
+async def song_repo(db_session: AsyncSession):
+    return SongRepository(db_session)
+
+
 def get_factories_list() -> list[SQLAlchemyModelFactory]:
     factories: list[SQLAlchemyModelFactory] = []
 
@@ -108,6 +116,14 @@ async def artist(db_session: AsyncSession):
 @pytest_asyncio.fixture
 async def genre(db_session: AsyncSession):
     instance = factories_module.GenreFactory()
+    db_session.add(instance)
+    await db_session.commit()
+    return instance
+
+
+@pytest_asyncio.fixture
+async def song(db_session: AsyncSession):
+    instance = factories_module.SongFactory()
     db_session.add(instance)
     await db_session.commit()
     return instance
