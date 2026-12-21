@@ -1,7 +1,7 @@
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from typing import AsyncGenerator, Any
 from contextlib import asynccontextmanager
+from typing import Any, AsyncGenerator
+
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from .engine import AsyncSessionLocal
 
@@ -9,5 +9,8 @@ from .engine import AsyncSessionLocal
 @asynccontextmanager
 async def get_session() -> AsyncGenerator[AsyncSession, Any]:
     async with AsyncSessionLocal() as session:
-        async with session.begin():
+        try:
             yield session
+        except Exception:
+            await session.rollback()
+            raise

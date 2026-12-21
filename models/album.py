@@ -1,13 +1,14 @@
-from typing import Optional
 import datetime
+from typing import Optional
 
-from sqlalchemy import BigInteger, Date, ForeignKeyConstraint, Identity, Index, PrimaryKeyConstraint, String
+from sqlalchemy import (BigInteger, Date, ForeignKeyConstraint, Identity,
+                        Index, PrimaryKeyConstraint, String)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .artist import ArtistArtist
-from .song import SongSong
-from .genre import GenreGenre
 from .base import Base
+from .genre import GenreGenre
+from .song import SongSong
 
 
 class AlbumsAlbum(Base):

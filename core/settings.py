@@ -1,4 +1,4 @@
-from pydantic_settings import SettingsConfigDict, BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -16,6 +16,10 @@ class Settings(BaseSettings):
     db_host: str
     db_port: int
     test_db_name: str
+    discogs_token: str
+    artist_avatars_folder: str
+    default_artist_avatar_path: str
+    base_dumps_folder: str
 
     @property
     def db_uri(self):

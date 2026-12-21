@@ -1,10 +1,9 @@
-from unittest.mock import patch
-from datetime import date
 from collections.abc import MutableMapping
+from datetime import date
+from unittest.mock import patch
 
+from dto.album import AlbumDTO
 from repositories.album import AlbumRepository
-from dto.album import Album
-
 from tests.factories import AlbumFactory
 
 
@@ -32,7 +31,7 @@ class TestAlbumRepository:
         assert not result
 
     async def test_to_dict_method_was_called_during_album_creation(self, album_repo: AlbumRepository, album):
-        data = Album()
+        data = AlbumDTO()
         mock_return_value: MutableMapping[str, str | date] = {
             "name": "album", 
             "publication_date": date(1970, 1, 1), 
@@ -40,7 +39,7 @@ class TestAlbumRepository:
         }
 
         with patch.object(
-            Album, 
+            AlbumDTO, 
             "to_dict", 
             return_value=mock_return_value,
         ) as mock_to_dict:
@@ -55,7 +54,7 @@ class TestAlbumRepository:
 
 
     async def test_create(self, album_repo: AlbumRepository):
-        data = Album()
+        data = AlbumDTO()
 
         result = await album_repo.create(data)
 
@@ -68,7 +67,7 @@ class TestAlbumRepository:
 
     async def test_to_dict_method_was_called_n_times_during_bulk_creation(self, album_repo: AlbumRepository):
         num_of_objects = 2
-        data_list = [Album() for _ in range(num_of_objects)]
+        data_list = [AlbumDTO() for _ in range(num_of_objects)]
         mock_return_value: MutableMapping[str, str | date] = {
             "name": "album", 
             "publication_date": date(1970, 1, 1), 
@@ -76,7 +75,7 @@ class TestAlbumRepository:
         }
 
         with patch.object(
-            Album, 
+            AlbumDTO, 
             "to_dict", 
             return_value=mock_return_value,
         ) as mock_to_dict:
@@ -89,7 +88,7 @@ class TestAlbumRepository:
 
     async def test_bulk_create(self, album_repo: AlbumRepository):
         num_of_objects = 10
-        data_list = [Album() for _ in range(num_of_objects)]
+        data_list = [AlbumDTO() for _ in range(num_of_objects)]
 
         result = await album_repo.bulk_create(data_list)
 

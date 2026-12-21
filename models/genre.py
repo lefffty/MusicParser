@@ -1,8 +1,9 @@
-from sqlalchemy import BigInteger, Identity, Index, PrimaryKeyConstraint, String, UniqueConstraint
+from sqlalchemy import (BigInteger, Identity, Index, PrimaryKeyConstraint,
+                        String, UniqueConstraint)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .base import Base
 from .artist import ArtistArtistgenre
+from .base import Base
 
 
 class GenreGenre(Base):

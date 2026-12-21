@@ -1,10 +1,10 @@
+from typing import List, Optional
+
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
 
-from typing import Optional, List
-
-from models.genre import GenreGenre
 from dto.genre import Genre
+from models.genre import GenreGenre
 
 
 class GenreRepository:

@@ -1,5 +1,5 @@
-from factory.alchemy import SQLAlchemyModelFactory
 from factory import Faker
+from factory.alchemy import SQLAlchemyModelFactory
 
 from models.artist import ArtistArtist
 

@@ -1,10 +1,9 @@
-from unittest.mock import patch
-from datetime import time
 from collections.abc import MutableMapping
+from datetime import time
+from unittest.mock import patch
 
-from repositories.song import SongRepository
 from dto.song import Song
-
+from repositories.song import SongRepository
 from tests.factories import SongFactory
 
 

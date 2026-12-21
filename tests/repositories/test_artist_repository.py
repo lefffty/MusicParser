@@ -1,10 +1,9 @@
-from unittest.mock import patch
-from datetime import date
 from collections.abc import MutableMapping
+from datetime import date
+from unittest.mock import patch
 
+from dto.artist import ArtistDTO
 from repositories.artist import ArtistRepository
-from dto.artist import Artist
-
 from tests.factories import ArtistFactory
 
 
@@ -32,7 +31,7 @@ class TestArtistRepository:
         assert not result
 
     async def test_to_dict_method_was_called_during_album_creation(self, artist_repo: ArtistRepository, artist):
-        data = Artist()
+        data = ArtistDTO()
         mock_return_value: MutableMapping[str, str | date] = {
             "username": "username", 
             "description": "description", 
@@ -40,7 +39,7 @@ class TestArtistRepository:
         }
 
         with patch.object(
-            Artist, 
+            ArtistDTO, 
             "to_dict", 
             return_value=mock_return_value,
         ) as mock_to_dict:
@@ -55,7 +54,7 @@ class TestArtistRepository:
 
 
     async def test_create(self, artist_repo: ArtistRepository):
-        data = Artist()
+        data = ArtistDTO()
 
         result = await artist_repo.create(data)
 
@@ -68,7 +67,7 @@ class TestArtistRepository:
 
     async def test_to_dict_method_was_called_n_times_during_bulk_creation(self, artist_repo: ArtistRepository):
         num_of_objects = 1
-        data_list = [Artist() for _ in range(num_of_objects)]
+        data_list = [ArtistDTO() for _ in range(num_of_objects)]
         mock_return_value: MutableMapping[str, str | date] = {
             "username": "username", 
             "description": "description", 
@@ -76,24 +75,28 @@ class TestArtistRepository:
         }
 
         with patch.object(
-            Artist, 
+            ArtistDTO, 
             "to_dict", 
             return_value=mock_return_value,
         ) as mock_to_dict:
-            result = await artist_repo.bulk_create(data_list)
-
-            assert result
-            assert len(result) == num_of_objects
+            await artist_repo.bulk_create(data_list)
 
             assert mock_to_dict.call_count == 1
 
     async def test_bulk_create(self, artist_repo: ArtistRepository):
         num_of_objects = 2
-        data_list = [Artist() for _ in range(num_of_objects)]
+        data_list = [ArtistDTO() for _ in range(num_of_objects)]
 
-        result = await artist_repo.bulk_create(data_list)
+        await artist_repo.bulk_create(data_list)
+
+        assert await artist_repo.get_records_count() == num_of_objects
+
+    async def test_get_by_username_returns_none_if_artist_does_not_exists(self, artist_repo: ArtistRepository):
+        result = await artist_repo.get_by_username("test")
+
+        assert result is None
+
+    async def test_get_by_username_returns_artist(self, artist_repo: ArtistRepository, artist: ArtistFactory):
+        result = await artist_repo.get_by_username("test_username")
 
         assert result
-        assert len(result) == num_of_objects
-        assert await artist_repo.get_records_count() == num_of_objects
- 

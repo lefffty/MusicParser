@@ -1,10 +1,9 @@
-from unittest.mock import patch
-from datetime import date
 from collections.abc import MutableMapping
+from datetime import date
+from unittest.mock import patch
 
-from repositories.genre import GenreRepository
 from dto.genre import Genre
-
+from repositories.genre import GenreRepository
 from tests.factories import ArtistFactory
 
 

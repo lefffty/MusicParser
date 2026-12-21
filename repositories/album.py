@@ -1,10 +1,10 @@
+from typing import List, Optional
+
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
 
-from typing import Optional, List
-
-from models.album import AlbumsAlbum 
-from dto.album import Album
+from dto.album import AlbumDTO
+from models.album import AlbumsAlbum
 
 
 class AlbumRepository:
@@ -19,14 +19,14 @@ class AlbumRepository:
         result = await self._db.execute(statement)
         return result.scalar_one()
 
-    async def create(self, data: Album) -> Optional[AlbumsAlbum]: 
+    async def create(self, data: AlbumDTO) -> Optional[AlbumsAlbum]: 
         kw = data.to_dict()
         instance = AlbumsAlbum(**kw)
         self._db.add(instance)
         await self._db.commit()
         return instance
 
-    async def bulk_create(self, data_list: list[Album]) -> Optional[List[AlbumsAlbum]]:
+    async def bulk_create(self, data_list: list[AlbumDTO]) -> Optional[List[AlbumsAlbum]]:
         kw_s = (data.to_dict() for data in data_list)
         instances = [AlbumsAlbum(**kw) for kw in kw_s]
         self._db.add_all(instances)

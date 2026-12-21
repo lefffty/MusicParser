@@ -1,22 +1,20 @@
 import inspect
-from typing import AsyncGenerator, Any, Generator
+from typing import Any, AsyncGenerator, Generator
 
 import pytest_asyncio
 from factory.alchemy import SQLAlchemyModelFactory
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
-from sqlalchemy.pool import NullPool
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import (AsyncSession, async_sessionmaker,
+                                    create_async_engine)
+from sqlalchemy.pool import NullPool
 
 import tests.factories as factories_module
-
 from core.settings import settings
-
-from repositories.artist import ArtistRepository
+from models.base import Base
 from repositories.album import AlbumRepository
+from repositories.artist import ArtistRepository
 from repositories.genre import GenreRepository
 from repositories.song import SongRepository
-
-from models.base import Base
 
 
 @pytest_asyncio.fixture

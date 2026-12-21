@@ -1,6 +1,7 @@
 from typing import Optional
 
-from sqlalchemy import BigInteger, ForeignKeyConstraint, Identity, Index, PrimaryKeyConstraint, String, Text, UniqueConstraint
+from sqlalchemy import (BigInteger, ForeignKeyConstraint, Identity, Index,
+                        PrimaryKeyConstraint, String, Text, UniqueConstraint)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .base import Base
