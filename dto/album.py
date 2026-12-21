@@ -1,3 +1,4 @@
+from collections.abc import MutableMapping
 from dataclasses import dataclass
 from datetime import date
 
@@ -11,13 +12,17 @@ class AlbumURL(ToDictMixin):
 
 
 @dataclass(frozen=True, slots=True)
-class Album(ToDictMixin):
+class AlbumDTO(ToDictMixin):
     """
     Класс сущности <<Альбом>>
     """
     name: str = "album"
     publication_date: date = date(1970, 1, 1)
     cover_path: str = "/cover.jpg"
+
+    @classmethod
+    def from_api(cls, data: MutableMapping[str, str | int]):
+        return AlbumDTO(name=data[""])
 
     def to_dict(self) -> dict[str, str | date]:
         return {

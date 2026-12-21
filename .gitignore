@@ -206,12 +206,4 @@ marimo/_static/
 marimo/_lsp/
 __marimo__/
 
-genres/
-artist_images/
-albums_covers/
-
-artist_description.py
-download_img.py
-get_artist_albums.py
-jsons/
-temp/
+data/

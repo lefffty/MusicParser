@@ -1,0 +1,2 @@
+class AlbumLoader:
+    pass

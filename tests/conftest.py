@@ -105,7 +105,7 @@ async def album(db_session: AsyncSession):
 
 @pytest_asyncio.fixture
 async def artist(db_session: AsyncSession):
-    instance = factories_module.ArtistFactory()
+    instance = factories_module.ArtistFactory(username="test_username")
     db_session.add(instance)
     await db_session.commit()
     return instance

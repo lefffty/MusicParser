@@ -2,6 +2,7 @@ import copy
 
 from core.settings import settings
 
+
 HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "

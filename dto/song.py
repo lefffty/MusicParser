@@ -1,6 +1,6 @@
+from collections.abc import MutableMapping
 from dataclasses import dataclass
 from datetime import time
-from collections.abc import MutableMapping
 
 from .base import ToDictMixin
 
