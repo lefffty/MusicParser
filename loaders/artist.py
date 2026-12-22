@@ -8,7 +8,7 @@ import aiofiles
 
 from dto.artist import ArtistDTO
 from core.settings import settings
-from utils.paths import build_data_path
+from utils.paths import build_list_data_path
 from loaders.base import BaseLoader
 
 Format: TypeAlias = Literal["json", "csv"]
@@ -21,8 +21,8 @@ class ArtistLoader(BaseLoader):
         self._path = path
         self._encoding = "utf-8"
 
-    def check_json_exists(self, domain: str, dump_type: str, page: int, per_page: int):
-        path = build_data_path(Path(settings.base_dumps_folder), domain, dump_type, page, per_page)
+    def check_json_exists(self, domain: str, dump_type: str, page: int | None, per_page: int | None):
+        path = build_list_data_path(Path(settings.base_dumps_folder), domain, dump_type, page, per_page)
         if path.exists():
             return True
         return False

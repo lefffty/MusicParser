@@ -2,7 +2,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 
-def build_data_path(
+def build_list_data_path(
     base_dir: Path,
     domain: str,
     dump_type: str,
@@ -11,7 +11,19 @@ def build_data_path(
 ) -> Path:
     folder = base_dir / domain / dump_type
     folder.mkdir(parents=True, exist_ok=True)
-    return folder / f"page={page}_per_page={per_page}.json"
+    return folder / f"page={page}&per_page={per_page}.json"
+
+
+def build_object_data_path(
+    base_dir: Path,
+    domain: str,
+    dump_type: str,
+    key: str,
+    id: int
+) -> Path:
+    folder = base_dir / domain / dump_type
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder / f"{key}={id}.json"
 
 
 def build_image_path(

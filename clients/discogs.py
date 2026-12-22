@@ -74,12 +74,17 @@ class DiscogsClient:
         return None
 
     async def _fetch_search(self, type: Type, page: int = DEFAULT_PAGE, per_page: int = PER_PAGE, **kwargs: Any):
-        params: MutableMapping[str, str | int] = {"page": page, "type": type, "per_page": per_page, **kwargs}
+        params: MutableMapping[str, str | int] = {"page": page, "type": type, "per_page": per_page, "sort": "have", **kwargs}
         url = "https://api.discogs.com/database/search"
         results = await self._fetch_url(url, params)
         return results
 
-    async def fetch_artists(self, page: int = DEFAULT_PAGE, per_page: int = PER_PAGE, **kwargs: Any) -> Sequence[ArtistDTO | type[Exception]]:
+    async def fetch_artists(
+        self, 
+        page: int = DEFAULT_PAGE, 
+        per_page: int = PER_PAGE, 
+        **kwargs: Any
+    ) -> Sequence[ArtistDTO | type[Exception]]:
         results = await self._fetch_search("artist", page, per_page, **kwargs)
         artist_ids: Generator[Sequence[int] | Any, None, None] = (data["id"] for data in results["results"])
         tasks = [self.fetch_artist(artist_id) for artist_id in artist_ids]

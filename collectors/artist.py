@@ -2,7 +2,7 @@ import logging
 from pathlib import Path
 from typing import Any, Literal, TypeAlias
 
-from clients.client import DiscogsClient
+from clients.discogs import DiscogsClient
 from clients.image_downloader import ImageDownloader
 from collectors.base import Collector
 from core.config import DEFAULT_PAGE, PER_PAGE
@@ -11,6 +11,7 @@ from dto.artist import ArtistDTO
 from loaders.artist import ArtistLoader
 from repositories.artist import ArtistRepository
 from utils.paths import build_image_path
+from core.enums import Genres
 
 Domain: TypeAlias = Literal["artists", "albums"]
 DumpType: TypeAlias = Literal["list", "detail"]
@@ -56,6 +57,14 @@ class ArtistCollector(Collector):
             await self._loader.dump(good)
         for err in bad:
             logger.warning("failed artist: %s", err)
+
+    async def collect_single(self, artist_id: int) -> None:
+        if self._loader.check_json_exists("artists", "detail", None, None, "artist_id", artist_id):
+            logger.info("artist %s already collected: %s", artist_id, self._loader._path)
+            return
+        artist = await self._client.fetch_artist(artist_id)
+        await self._loader.dump([artist])
+        logger.info("collected single artist %s", artist.username)
 
     async def load(self, batch_size: int = 20):
         count = 0
