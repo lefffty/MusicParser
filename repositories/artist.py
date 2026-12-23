@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import Optional
 from pathlib import Path
 
 from sqlalchemy import func, select
@@ -20,7 +20,7 @@ class ArtistRepository:
         result = await self._db.execute(statement)
         return result.scalar_one()
 
-    async def create(self, data: ArtistDTO) -> Optional[ArtistArtist]: 
+    async def create(self, data: ArtistDTO) -> ArtistArtist: 
         kw = data.to_dict()
         avatar_path = Path(kw["avatar"])
         instance = ArtistArtist(

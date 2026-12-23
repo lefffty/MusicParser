@@ -2,7 +2,7 @@ from collections.abc import MutableMapping
 from datetime import time
 from unittest.mock import patch
 
-from dto.song import Song
+from dto.song import SongDTO
 from repositories.song import SongRepository
 from tests.factories import SongFactory
 
@@ -31,14 +31,14 @@ class TestSongRepository:
         assert not result
 
     async def test_to_dict_method_was_called_during_album_creation(self, song_repo: SongRepository, song):
-        data = Song()
+        data = SongDTO()
         mock_return_value: MutableMapping[str, str | time] = {
             "name": "album", 
-            "duration": time(0, 1, 0), 
+            "duration": time(0, 1, 0).isoformat(), 
         }
 
         with patch.object(
-            Song, 
+            SongDTO, 
             "to_dict", 
             return_value=mock_return_value,
         ) as mock_to_dict:
@@ -52,7 +52,7 @@ class TestSongRepository:
 
 
     async def test_create(self, song_repo: SongRepository):
-        data = Song()
+        data = SongDTO()
 
         result = await song_repo.create(data)
 
@@ -64,16 +64,15 @@ class TestSongRepository:
 
     async def test_to_dict_method_was_called_n_times_during_bulk_creation(self, song_repo: SongRepository):
         num_of_objects = 2
-        data_list = [Song() for _ in range(num_of_objects)]
-        mock_return_value: MutableMapping[str, str | time] = {
-            "name": "album", 
-            "duration": time(0, 1, 0), 
-        }
+        data_list = [SongDTO() for _ in range(num_of_objects)]
 
         with patch.object(
-            Song, 
+            SongDTO, 
             "to_dict", 
-            return_value=mock_return_value,
+            side_effect=lambda: {
+                "name": "album",
+                "duration": time(0, 1, 0).isoformat(),
+            },
         ) as mock_to_dict:
             result = await song_repo.bulk_create(data_list)
 
@@ -84,7 +83,7 @@ class TestSongRepository:
 
     async def test_bulk_create(self, song_repo: SongRepository):
         num_of_objects = 10
-        data_list = [Song() for _ in range(num_of_objects)]
+        data_list = [SongDTO() for _ in range(num_of_objects)]
 
         result = await song_repo.bulk_create(data_list)
 

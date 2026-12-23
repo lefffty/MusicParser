@@ -2,7 +2,7 @@ from collections.abc import MutableMapping
 from datetime import date
 from unittest.mock import patch
 
-from dto.genre import Genre
+from dto.genre import GenreDTO
 from repositories.genre import GenreRepository
 from tests.factories import ArtistFactory
 
@@ -31,14 +31,14 @@ class TestGenreRepository:
         assert not result
 
     async def test_to_dict_method_was_called_during_album_creation(self, genre_repo: GenreRepository, genre):
-        data = Genre()
+        data = GenreDTO()
         mock_return_value: MutableMapping[str, str | date] = {
             "name": "username", 
             "description": "description", 
         }
 
         with patch.object(
-            Genre, 
+            GenreDTO, 
             "to_dict", 
             return_value=mock_return_value,
         ) as mock_to_dict:
@@ -52,7 +52,7 @@ class TestGenreRepository:
 
 
     async def test_create(self, genre_repo: GenreRepository):
-        data = Genre()
+        data = GenreDTO()
 
         result = await genre_repo.create(data)
 
@@ -64,14 +64,14 @@ class TestGenreRepository:
 
     async def test_to_dict_method_was_called_n_times_during_bulk_creation(self, genre_repo: GenreRepository):
         num_of_objects = 1
-        data_list = [Genre() for _ in range(num_of_objects)]
+        data_list = [GenreDTO() for _ in range(num_of_objects)]
         mock_return_value: MutableMapping[str, str | date] = {
             "name": "username", 
             "description": "description", 
         }
 
         with patch.object(
-            Genre, 
+            GenreDTO, 
             "to_dict", 
             return_value=mock_return_value,
         ) as mock_to_dict:
@@ -84,7 +84,7 @@ class TestGenreRepository:
 
     async def test_bulk_create(self, genre_repo: GenreRepository):
         num_of_objects = 1
-        data_list = [Genre() for _ in range(num_of_objects)]
+        data_list = [GenreDTO() for _ in range(num_of_objects)]
 
         result = await genre_repo.bulk_create(data_list)
 

@@ -1,9 +1,10 @@
 from typing import List, Optional
+from datetime import time
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from dto.song import Song
+from dto.song import SongDTO
 from models.song import SongSong
 
 
@@ -19,16 +20,28 @@ class SongRepository:
         result = await self._db.execute(statement)
         return result.scalar_one()
 
-    async def create(self, data: Song) -> Optional[SongSong]: 
+    async def create(self, data: SongDTO) -> SongSong: 
         kw = data.to_dict()
+        kw.update({
+            "duration": time.fromisoformat(kw["duration"]),
+        })
         instance = SongSong(**kw)
         self._db.add(instance)
         await self._db.commit()
         return instance
 
-    async def bulk_create(self, data_list: list[Song]) -> Optional[List[SongSong]]:
-        kw_s = (data.to_dict() for data in data_list)
-        instances = [SongSong(**kw) for kw in kw_s]
+    async def bulk_create(self, data_list: list[SongDTO]) -> Optional[List[SongSong]]:
+        if not data_list:
+            return []
+        instances: list[SongSong] = []
+        for data in data_list:
+            kw = data.to_dict()
+            instances.append(
+                SongSong(
+                    name=kw["name"],
+                    duration=time.fromisoformat(kw["duration"]),
+                )
+            )
         self._db.add_all(instances)
         await self._db.commit()
         return instances    
