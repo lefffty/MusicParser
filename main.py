@@ -18,6 +18,7 @@ from clients.image_downloader import ImageDownloader
 from loaders.artist import ArtistLoader
 from utils.paths import build_list_data_path, build_object_data_path
 from dto.artist import ArtistDTO
+from dto.album import AlbumDTO
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +27,13 @@ if _avatars_dir.exists():
     app.add_static_files('/avatars', _avatars_dir)
 else:
     logger.warning("Avatars folder does not exist: %s", _avatars_dir)
+
+
+_covers_dir = Path(settings.album_covers_folder)
+if _covers_dir.exists():
+    app.add_static_files("/covers", _covers_dir)
+else:
+    logger.warning("Covers folder does not exist: %s", _covers_dir)
 
 
 ALBUMS = [
@@ -156,7 +164,6 @@ def parse_page() -> None:
         button = ui.button("Запустить", on_click=on_run).props("color=primary").classes("q-mt-md")
 
 
-
 def layout() -> ui.left_drawer:
     with ui.left_drawer(value=False, bordered=True) as drawer:
         with ui.list().props('nav'):
@@ -206,6 +213,44 @@ def collect_pages_info(dump_dir: Path) -> dict[int, int]:
         pages[page] = max(pages[page], per_page)
 
     return dict(pages)
+
+
+def load_albums_from_dumps() -> list[AlbumDTO]:
+    dump_dir = Path(settings.base_dumps_folder) / "albums" / "list"
+    if not dump_dir.exists():
+        logger.warning("Dumps folder not found: %s", dump_dir)
+        return []
+
+    unique: dict[str, AlbumDTO] = {}
+    
+    total = 0
+
+    for file_path in sorted(dump_dir.iterdir()):
+        if not file_path.is_file() or file_path.suffix not in {".json", ".jsonl"}:
+            continue
+
+        try:
+            with open(file_path, "r", encoding="utf-8") as f:
+                raw = f.read()
+
+                if not raw.strip():
+                    continue
+
+                items = json.loads(raw)
+
+                albums = [AlbumDTO.from_dict(data) for data in items]
+
+                total += len(albums)
+                for album in albums:
+                    if album.name not in unique:
+                        unique[album.name] = album
+        except (OSError, UnicodeDecodeError) as e:
+            logger.warning("Failed to read %s: %s", file_path, e)
+
+    if total != len(unique):
+        logger.info("Loaded %s albums, %s duplicates skipped", len(unique), total - len(unique))
+
+    return list(unique.values())
 
 
 def load_artists_from_dumps() -> list[ArtistDTO]:
@@ -259,6 +304,19 @@ def _avatar_url(avatar_path: str) -> str:
         return ""
 
 
+def _cover_url(cover_path: str) -> str:
+    """Превращает локальный путь обложки в URL /covers/<file>.
+    Если путь не внутри папки обложек — возвращает '' (сработает fallback-иконка)."""
+    if not cover_path:
+        return ""
+    p = Path(cover_path)
+    try:
+        p.relative_to(_covers_dir)
+        return f"/covers/{p.name}"
+    except ValueError:
+        return ""
+
+
 @ui.page("/")
 def index_page() -> None:
     layout()
@@ -267,15 +325,76 @@ def index_page() -> None:
 @ui.page("/albums")
 def albums_page() -> None:
     layout()
-    ui.label('Альбомы').classes('text-h5 q-mb-md')
+    ui.label("Альбомы").classes("text-h5 q-mb-md")
+
+    dump_dir = Path(settings.base_dumps_folder) / "albums" / "list"
+    pages_info = collect_pages_info(dump_dir) if dump_dir.exists() else {}
+
+    with ui.card().classes("w-full q-mb-md q-pa-md"):
+        with ui.row().classes("items-center gap-2"):
+            ui.icon("info").classes("text-grey-7")
+            ui.label("Собранные страницы").classes("text-subtitle2")
+        if pages_info:
+            with ui.row().classes("gap-2 q-mt-sm"):
+                for page in sorted(pages_info):
+                    ui.badge(
+                        f"стр. {page} — {pages_info[page]} эл."
+                    ).props("color=primary outline")
+        else:
+            ui.label("Данных пока нет").classes("text-body2 text-grey-7 q-mt-sm")
+
+    albums = load_albums_from_dumps()
+    all_rows = [
+        {
+            "name": a.name,
+            "cover": _cover_url(a.cover),
+            "publication_date": (
+                a.publication_date.date().isoformat()
+                if a.publication_date
+                else ""
+            ),
+        }
+        for a in albums
+    ]
 
     columns = [
-        {'name': 'title', 'label': 'Название', 'field': 'title', 'align': 'left', 'sortable': True},
-        {'name': 'artist', 'label': 'Исполнитель', 'field': 'artist', 'align': 'left'},
-        {'name': 'year', 'label': 'Год', 'field': 'year', 'align': 'left', 'sortable': True},
-        {'name': 'genre', 'label': 'Жанр', 'field': 'genre', 'align': 'left'},
+        {"name": "cover", "label": "Обложка", "field": "cover", "align": "left"},
+        {"name": "name", "label": "Название", "field": "name", "align": "left", "sortable": True},
+        {"name": "publication_date", "label": "Дата публикации", "field": "publication_date", "align": "left", "sortable": True},
     ]
-    ui.table(columns=columns, rows=ALBUMS, row_key='title').classes('w-full')
+
+    with ui.row().classes("w-full items-center q-mb-md"):
+        filter_input = ui.input(
+            label="Фильтр по названию",
+            placeholder="Введите название...",
+        ).classes("w-64")
+
+    table = ui.table(columns=columns, rows=all_rows, row_key="name").classes("w-full")
+
+    table.add_slot(
+        "body-cell-cover",
+        """
+        <q-td :props="props">
+            <q-img
+                v-if="props.value"
+                :src="props.value"
+                style="width: 60px; height: 60px; border-radius: 4px; object-fit: cover;">
+            </q-img>
+            <q-icon v-else name="album" size="60px" />
+        </q-td>
+        """,
+    )
+
+    def on_filter_change(e) -> None:
+        query = (e.value or "").strip().lower()
+        table.rows = (
+            [r for r in all_rows if query in r["name"].lower()]
+            if query
+            else all_rows
+        )
+        table.update()
+
+    filter_input.on_value_change(on_filter_change)
 
 
 @ui.page("/artists")

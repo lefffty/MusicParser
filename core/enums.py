@@ -2,6 +2,14 @@ from enum import Enum
 from typing import TypeAlias, Literal
 
 
+PER_PAGES = [
+   25,
+   50,
+   100,
+   250,
+]
+
+
 class Genres(str, Enum):
    BLUES = "Blues"
    BRASS_AND_MILITARY = "Brass & Military"
