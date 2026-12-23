@@ -1,13 +1,15 @@
 from collections.abc import MutableMapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import urlparse
-from uuid import uuid4
 
 from core.settings import settings
 from dto.base import ToDictMixin
 from dto.image import ImageDTO
+
+DEFAULT_DESCRIPTION = "Описания нет"
+UNKNOWN_ARTIST = "Неизвестный исполнитель"
 
 
 @dataclass(frozen=True, slots=True)
@@ -15,24 +17,35 @@ class ArtistDTO(ToDictMixin):
     """
     Класс сущности <<Исполнитель>>
     """
-    avatar: str             = "/avatar.png"
-    description: str        = "description_placeholder"
-    username: str           = field(default_factory=lambda: uuid4().hex)
-    image: ImageDTO | None  = field(default=None)
+    avatar: str             = settings.default_artist_avatar_path
+    description: str        = DEFAULT_DESCRIPTION
+    username: str           = UNKNOWN_ARTIST
+    image: ImageDTO | None  = None
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "ArtistDTO":
-        image_data = data.get("image")
-        image = ImageDTO.from_dict(image_data) if isinstance(image_data, dict) else None
+    def from_dict(cls, data: dict[str, Any], from_artist: bool = True) -> "ArtistDTO":
+        username = data.get("username") or data.get("name")
+        if from_artist:
+            image_data: dict[str, Any] = data.get("image", None)
+            image = ImageDTO.from_dict(image_data) if image_data else None
+            avatar = data.get("avatar", settings.default_artist_avatar_path)
+        else:
+            import logging
+            import json
+            logger = logging.getLogger(__name__)
+            logger.info("data: %s", json.dumps(data), extra={"stage": "parsing"})
+            extension = PurePosixPath(urlparse(data["thumbnail_url"]).path).suffix
+            avatar = (Path(settings.artist_avatars_folder) / f"{username}{extension}").as_posix()
+            image = ImageDTO.from_dict({"username": data["name"], "uri": data["thumbnail_url"]})
         return cls(
-            username=data["username"],
-            avatar=data.get("avatar"),
-            description=data.get("description"),
+            username=username,
+            avatar=avatar,
+            description=data.get("description", DEFAULT_DESCRIPTION),
             image=image,
         )
 
     @classmethod
-    def from_api(cls, data: MutableMapping[str, str | int | None | dict[str, str]]):
+    def from_api(cls, data: MutableMapping[str, Any]):
         images: list[dict[str, str]] = data.get("images", [])
         username: str = data["name"]
         description: str = data["profile"].strip().replace("\n", "").replace("\r", "")
@@ -43,15 +56,12 @@ class ArtistDTO(ToDictMixin):
             image = ImageDTO(username, uri=images[0]["resource_url"])
         else:
             path = Path(settings.default_artist_avatar_path)
-        artist = ArtistDTO(username=username, avatar=path.as_posix(), description=description, image=image)
-        return artist
+        return cls(username=username, avatar=path.as_posix(), description=description, image=image)
 
     def to_dict(self) -> MutableMapping[str, Any | MutableMapping[str, str] | None]:
-        d = {
+        return {
             "username": self.username,
             "avatar": self.avatar,
             "description": self.description,
+            "image": self.image.to_dict() if self.image else None
         }
-        image = self.image.to_dict() if self.image else None
-        d.update({"image": image})
-        return d

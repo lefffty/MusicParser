@@ -4,17 +4,20 @@ from datetime import time
 
 from .base import ToDictMixin
 
+DEFAULT_NAME = "Неизвестная композиция"
+DEFAULT_DURATION = time(hour=0, minute=1, second=0)
+
 
 @dataclass(frozen=True, slots=True)
-class Song(ToDictMixin):
+class SongDTO(ToDictMixin):
     """
     Класс сущности <<Песня>>
     """
-    name: str       = "name_placeholder"
-    duration: time  = time(hour=0, minute=1, second=0)
+    name: str       = DEFAULT_NAME
+    duration: time  = DEFAULT_DURATION
 
     def to_dict(self) -> MutableMapping[str, str | time]:
         return {
             'name': self.name,
-            'duration': self.duration
+            'duration': self.duration.isoformat()
         }
