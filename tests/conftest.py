@@ -17,7 +17,7 @@ from repositories.genre import GenreRepository
 from repositories.song import SongRepository
 
 
-@pytest_asyncio.fixture
+@pytest_asyncio.fixture(scope="session")
 async def db_engine() -> AsyncGenerator[AsyncSession, Any, None]:
     engine = create_async_engine(settings.test_db_uri, echo=True, poolclass=NullPool)
 
@@ -45,13 +45,16 @@ async def db_session(db_engine: AsyncSession) -> Generator[AsyncSession, Any, No
     async_session_factory = async_sessionmaker(
         bind=connection,
         expire_on_commit=False,
+        join_transaction_mode="create_savepoint"
     )
 
-    async with async_session_factory() as session:
+    session = async_session_factory()
+    try:
         yield session
-
-    await transaction.rollback()
-    await connection.close()
+    finally:
+        await session.close()
+        await transaction.rollback()
+        await connection.close()
 
 
 @pytest_asyncio.fixture

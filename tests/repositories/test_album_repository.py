@@ -64,7 +64,8 @@ class TestAlbumRepository:
         result = await album_repo.create(data)
 
         assert result
-        assert result.id == 1
+        assert result.id is not None
+        assert isinstance(result.id, int)
         assert result.name == data.name
         assert result.cover == data.cover
         assert result.publication_date == data.publication_date

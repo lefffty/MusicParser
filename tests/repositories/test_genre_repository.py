@@ -57,7 +57,8 @@ class TestGenreRepository:
         result = await genre_repo.create(data)
 
         assert result
-        assert result.id == 1
+        assert result.id is not None
+        assert isinstance(result.id, int)
         assert result.name == data.name
         assert result.description == data.description
         assert await genre_repo.get_records_count() == 1

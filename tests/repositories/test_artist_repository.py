@@ -1,6 +1,8 @@
 from collections.abc import MutableMapping
 from datetime import date
 from unittest.mock import patch
+from random import randint
+from typing import List
 
 from dto.artist import ArtistDTO
 from repositories.artist import ArtistRepository
@@ -59,7 +61,8 @@ class TestArtistRepository:
         result = await artist_repo.create(data)
 
         assert result
-        assert result.id == 1
+        assert result.id is not None
+        assert isinstance(result.id, int)
         assert result.username == data.username
         assert result.avatar == data.avatar
         assert result.description == data.description
@@ -85,7 +88,9 @@ class TestArtistRepository:
 
     async def test_bulk_create(self, artist_repo: ArtistRepository):
         num_of_objects = 2
-        data_list = [ArtistDTO() for _ in range(num_of_objects)]
+        data_list: List[ArtistDTO] = []
+        for _ in range(num_of_objects):
+            data_list.append(ArtistDTO(username=f"{randint(1, 1_000_000)}_artist"))
 
         await artist_repo.bulk_create(data_list)
 
