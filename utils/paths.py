@@ -1,11 +1,13 @@
 from pathlib import Path
 from urllib.parse import urlparse
 
+from core.enums import Domain, DumpType
+
 
 def build_list_data_path(
     base_dir: Path,
-    domain: str,
-    dump_type: str,
+    domain: Domain,
+    dump_type: DumpType,
     page: int,
     per_page: int
 ) -> Path:
@@ -16,8 +18,8 @@ def build_list_data_path(
 
 def build_object_data_path(
     base_dir: Path,
-    domain: str,
-    dump_type: str,
+    domain: Domain,
+    dump_type: DumpType,
     key: str,
     id: int
 ) -> Path:
