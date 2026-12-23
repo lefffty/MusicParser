@@ -23,10 +23,10 @@ class GenreRepository:
         kw = data.to_dict()
         instance = GenreGenre(**kw)
         self._db.add(instance)
-        await self._db.commit()
+        await self._db.flush()
         return instance
 
-    async def bulk_create(self, data_list: list[GenreDTO]) -> Optional[List[GenreGenre]]:
+    async def bulk_create(self, data_list: List[GenreDTO]) -> Optional[List[GenreGenre]]:
         kw_s = (data.to_dict() for data in data_list)
         instances = [GenreGenre(**kw) for kw in kw_s]
         self._db.add_all(instances)

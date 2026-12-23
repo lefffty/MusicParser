@@ -27,13 +27,13 @@ class SongRepository:
         })
         instance = SongSong(**kw)
         self._db.add(instance)
-        await self._db.commit()
+        await self._db.flush()
         return instance
 
-    async def bulk_create(self, data_list: list[SongDTO]) -> Optional[List[SongSong]]:
+    async def bulk_create(self, data_list: List[SongDTO]) -> Optional[List[SongSong]]:
         if not data_list:
             return []
-        instances: list[SongSong] = []
+        instances: List[SongSong] = []
         for data in data_list:
             kw = data.to_dict()
             instances.append(

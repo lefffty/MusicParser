@@ -1,6 +1,6 @@
 import logging
 from pathlib import Path
-from typing import Any, Literal, TypeAlias
+from typing import Any, List
 
 from clients.discogs import DiscogsClient
 from clients.image_downloader import ImageDownloader
@@ -11,10 +11,6 @@ from dto.artist import ArtistDTO
 from loaders.artist import ArtistLoader
 from repositories.artist import ArtistRepository
 from utils.paths import build_image_path
-from core.enums import Genres
-
-Domain: TypeAlias = Literal["artists", "albums"]
-DumpType: TypeAlias = Literal["list", "detail"]
 
 logger = logging.getLogger(__name__)
 
@@ -59,16 +55,17 @@ class ArtistCollector(Collector):
             logger.warning("failed artist: %s", err)
 
     async def collect_single(self, artist_id: int) -> None:
-        if self._loader.check_json_exists("artists", "detail", None, None, "artist_id", artist_id):
+        if self._loader.check_json_exists("artists", "detail", None, None, artist_id):
             logger.info("artist %s already collected: %s", artist_id, self._loader._path)
             return
-        artist = await self._client.fetch_artist(artist_id)
+        data = await self._client.fetch_artist(artist_id)
+        artist = ArtistDTO.from_api(data)
         await self._loader.dump([artist])
         logger.info("collected single artist %s", artist.username)
 
     async def load(self, batch_size: int = 20):
         count = 0
-        batch: list[ArtistDTO] = []
+        batch: List[ArtistDTO] = []
         async for dto in self._loader.load():
             username = dto.username
             if await self._repository.get_by_username(username):

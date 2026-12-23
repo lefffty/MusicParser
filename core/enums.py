@@ -1,4 +1,5 @@
 from enum import Enum
+from typing import TypeAlias, Literal
 
 
 class Genres(str, Enum):
@@ -17,3 +18,7 @@ class Genres(str, Enum):
    REGGAE = "Reggae"
    ROCK = "Rock"
    STAGE_AND_SCREEN = "Stage & Screen"
+
+
+Domain: TypeAlias = Literal["artists", "albums"]
+DumpType: TypeAlias = Literal["list", "detail"]

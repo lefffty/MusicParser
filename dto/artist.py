@@ -1,7 +1,7 @@
 from collections.abc import MutableMapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, List
 from urllib.parse import urlparse
 
 from core.settings import settings
@@ -46,7 +46,7 @@ class ArtistDTO(ToDictMixin):
 
     @classmethod
     def from_api(cls, data: MutableMapping[str, Any]):
-        images: list[dict[str, str]] = data.get("images", [])
+        images: List[dict[str, str]] = data.get("images", [])
         username: str = data["name"]
         description: str = data["profile"].strip().replace("\n", "").replace("\r", "")
         image = None

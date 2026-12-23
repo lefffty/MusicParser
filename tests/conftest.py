@@ -1,5 +1,5 @@
 import inspect
-from typing import Any, AsyncGenerator, Generator
+from typing import Any, AsyncGenerator, Generator, List
 
 import pytest_asyncio
 from factory.alchemy import SQLAlchemyModelFactory
@@ -78,7 +78,7 @@ async def song_repo(db_session: AsyncSession):
 
 
 def get_factories_list() -> list[SQLAlchemyModelFactory]:
-    factories: list[SQLAlchemyModelFactory] = []
+    factories: List[SQLAlchemyModelFactory] = []
 
     for _, value in inspect.getmembers(factories_module):
         if (

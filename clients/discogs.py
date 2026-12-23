@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 import random
 from collections.abc import MutableMapping, Sequence
@@ -10,6 +11,7 @@ import aiohttp
 from core.config import (BACKOFF_5XX, BACKOFF_429, DEFAULT_PAGE, PER_PAGE,
                          RATE_LIMITED, RETRYABLE_5XX)
 from dto.artist import ArtistDTO
+from dto.album import AlbumDTO
 
 Type: TypeAlias = Literal["release", "master", "artist"]
 
@@ -33,7 +35,7 @@ class DiscogsClient:
                 async with self._semaphore:
                     async with self._session.get(url, proxy=self._proxy, params=params) as response:
                         if response.status == HTTPStatus.OK:
-                            logger.info("data from %s was successfully fetched for retry %s", url, attempt)
+                            logger.info("data from %s with params %s was successfully fetched for retry %s", response.url, json.dumps(params), attempt)
                             if is_image:
                                 return response.content
                             return await response.json()
@@ -74,7 +76,7 @@ class DiscogsClient:
         return None
 
     async def _fetch_search(self, type: Type, page: int = DEFAULT_PAGE, per_page: int = PER_PAGE, **kwargs: Any):
-        params: MutableMapping[str, str | int] = {"page": page, "type": type, "per_page": per_page, "sort": "have", **kwargs}
+        params: MutableMapping[str, str | int] = {"page": page, "type": type, "per_page": per_page, **kwargs}
         url = "https://api.discogs.com/database/search"
         results = await self._fetch_url(url, params)
         return results
@@ -94,7 +96,23 @@ class DiscogsClient:
             for data in detail_results
         ]
 
-    async def fetch_artist(self, artist_id: int, **kwargs: Any):
+    async def fetch_artist(self, artist_id: int, **kwargs: Any) -> Any:
         params: MutableMapping[str, str | int] = {**kwargs}
         url = f"https://api.discogs.com/artists/{artist_id}"
+        return await self._fetch_url(url, params)
+
+    async def fetch_albums(self, page: int = DEFAULT_PAGE, per_page: int = PER_PAGE, **kwargs: Any) -> Sequence[AlbumDTO | type[Exception]]:
+        results = await self._fetch_search("release", page, per_page, **kwargs)
+        album_ids: Generator[Sequence[int]] = (data["master_id"] for data in results["results"])
+        tasks = [self.fetch_album(album_id) for album_id in album_ids]
+        detail_results = await asyncio.gather(*tasks, return_exceptions=True)
+        logger.info("fetched first artist detail data: %s", json.dumps(detail_results[0]), extra={"stage": "parsing"})
+        return [
+            AlbumDTO.from_api(data) if not isinstance(data, Exception) else Exception
+            for data in detail_results
+        ]
+
+    async def fetch_album(self, album_id: int, **kwargs: Any) -> Any:
+        params: MutableMapping[str, str | int] = {**kwargs}
+        url = f"https://api.discogs.com/masters/{album_id}"
         return await self._fetch_url(url, params)

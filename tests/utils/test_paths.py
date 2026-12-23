@@ -28,17 +28,17 @@ class TestPaths:
         assert result == expected_result
 
     @pytest.mark.parametrize(
-        argnames=["domain", "dump_type", "key", "id"],
+        argnames=["domain", "dump_type", "id"],
         argvalues=[
-            ("artists", "list", "artist_id", 1),
-            ("albums", "detail", "album_id", 1),
+            ("artists", "list", 1),
+            ("albums", "detail", 1),
         ]
     )
-    def test_build_object_data_path(self, domain: str, dump_type: str, key: str, id: int, tmp_path_factory):
+    def test_build_object_data_path(self, domain: str, dump_type: str, id: int, tmp_path_factory):
         base_dir = tmp_path_factory.mktemp("data")
-        expected_result = base_dir / domain / dump_type / f"{key}={id}.json"
+        expected_result = base_dir / domain / dump_type / f"{id}.json"
 
-        result = build_object_data_path(base_dir, domain, dump_type, key, id)
+        result = build_object_data_path(base_dir, domain, dump_type, id)
 
         assert result == expected_result
 

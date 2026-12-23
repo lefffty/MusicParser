@@ -20,12 +20,11 @@ def build_object_data_path(
     base_dir: Path,
     domain: Domain,
     dump_type: DumpType,
-    key: str,
     id: int
 ) -> Path:
     folder = base_dir / domain / dump_type
     folder.mkdir(parents=True, exist_ok=True)
-    return folder / f"{key}={id}.json"
+    return folder / f"{id}.json"
 
 
 def build_image_path(

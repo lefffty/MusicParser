@@ -7,6 +7,8 @@ logger = logging.getLogger(__name__)
 
 
 def parse_string_to_duration(duration_str: str) -> time:
+    if not duration_str:
+        return DEFAULT_DURATION
     parts = duration_str.split(":")
     num_parts = len(parts)
     try:

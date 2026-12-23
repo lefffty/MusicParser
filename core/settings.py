@@ -18,7 +18,9 @@ class Settings(BaseSettings):
     test_db_name: str
     discogs_token: str
     artist_avatars_folder: str
+    album_covers_folder: str
     default_artist_avatar_path: str
+    default_album_cover_path: str
     base_dumps_folder: str
 
     @property

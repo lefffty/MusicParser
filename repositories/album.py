@@ -29,10 +29,10 @@ class AlbumRepository:
             cover=Path(*Path(kw["cover"]).parts[-2:]).as_posix()
         )
         self._db.add(instance)
-        await self._db.commit()
+        await self._db.flush()
         return instance
 
-    async def bulk_create(self, data_list: list[AlbumDTO]) -> Optional[List[AlbumsAlbum]]:
+    async def bulk_create(self, data_list: List[AlbumDTO]) -> Optional[List[AlbumsAlbum]]:
         kw_s = (data.to_dict() for data in data_list)
         instances = [
             AlbumsAlbum(
@@ -57,15 +57,15 @@ class AlbumRepository:
     async def add_artists(self, album: AlbumsAlbum, artists: List[AlbumsAlbumartist]) -> None:
         await self._db.refresh(album, attribute_names=["albums_albumartist"])
         album.albums_albumartist.extend(artists)
-        await self._db.commit()
+        await self._db.flush()
 
     async def add_songs(self, album: AlbumsAlbum, songs: List[AlbumsAlbumsong]) -> None:
         await self._db.refresh(album, attribute_names=["albums_albumsong"])
         album.albums_albumsong.extend(songs)
-        await self._db.commit()
+        await self._db.flush()
 
     async def add_genres(self, album: AlbumsAlbum, genres: List[AlbumsAlbumgenre]) -> None:
         await self._db.refresh(album, attribute_names=["albums_albumgenre"])
         album.albums_albumgenre.extend(genres)
-        await self._db.commit()
+        await self._db.flush()
     

@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Optional, List
 from pathlib import Path
 
 from sqlalchemy import func, select
@@ -29,10 +29,10 @@ class ArtistRepository:
             description=kw["description"],
         )
         self._db.add(instance)
-        await self._db.commit()
+        await self._db.flush()
         return instance
 
-    async def bulk_create(self, data_list: list[ArtistDTO]) -> None:
+    async def bulk_create(self, data_list: List[ArtistDTO]) -> None:
         kw_s = (data.to_dict() for data in data_list)
         instances = (
             ArtistArtist(
