@@ -23,7 +23,7 @@ from clients.discogs import DiscogsClient
 from clients.image_downloader import ImageDownloader
 from loaders.artist import ArtistLoader
 from loaders.album import AlbumLoader
-from utils.paths import build_list_data_path, build_object_data_path
+from utils.paths import build_list_data_path, build_object_data_path, build_ids_data_path
 from dto.artist import ArtistDTO
 from dto.album import AlbumDTO
 
@@ -58,12 +58,13 @@ async def _run_artists_parse(
         image_downloader = ImageDownloader(cdn_session, semaphore)
         repository = ArtistRepository(db)
         images_dir = Path(settings.artist_avatars_folder)
+        artist_ids_path = build_ids_data_path(Path(settings.base_dumps_folder), "artists")
 
         if mode == "list":
             path = build_list_data_path(
                 Path(settings.base_dumps_folder), "artists", "list", page, per_page
             )
-            loader = ArtistLoader(path)
+            loader = ArtistLoader(path, artist_ids_path)
             collector = ArtistCollector(
                 client, loader, repository, image_downloader, images_dir
             )
@@ -73,7 +74,7 @@ async def _run_artists_parse(
             return f"Список (стр. {page}, {per_page} эл.): в БД {count}, аватаров {images}"
         else:
             detail_path = build_object_data_path(Path(settings.base_dumps_folder), "artists", "detail", "artist_id", artist_id)
-            loader = ArtistLoader(detail_path)
+            loader = ArtistLoader(detail_path, artist_ids_path)
             collector = ArtistCollector(
                 client, loader, repository, image_downloader, images_dir
             )
@@ -103,6 +104,9 @@ async def _run_albums_parse(
         genre_repo = GenreRepository(db)
         song_repo = SongRepository(db)
 
+        artist_ids_path = build_ids_data_path(Path(settings.base_dumps_folder), "artists")
+        album_ids_path = build_ids_data_path(Path(settings.base_dumps_folder), "albums")
+
         image_downloader = ImageDownloader(cdn_session, semaphore)
         client = DiscogsClient(api_session, semaphore)
         covers_dir = Path(settings.album_covers_folder)
@@ -121,12 +125,22 @@ async def _run_albums_parse(
                 "albums", "detail", album_id,
             )
 
-        loader = AlbumLoader(path)
+        album_loader = AlbumLoader(path, album_ids_path)
+        artist_loader = ArtistLoader(path, artist_ids_path)
         collector = AlbumCollector(
             db,
-            album_repo, artist_repo, genre_repo, song_repo,
-            client, image_downloader, loader,
-            covers_dir, avatars_dir,
+            album_repo, 
+            artist_repo, 
+            genre_repo, 
+            song_repo,
+            client, 
+            image_downloader, 
+            album_loader,
+            artist_loader,
+            covers_dir,
+            avatars_dir,
+            settings.default_artist_avatar_path,
+            settings.default_album_cover_path
         )
 
         if mode == "list":
@@ -339,7 +353,7 @@ def load_albums_from_dumps() -> list[AlbumDTO]:
     total = 0
 
     for file_path in sorted(dump_dir.rglob("*")):
-        if not file_path.is_file() or file_path.suffix not in {".json", ".jsonl"}:
+        if not file_path.is_file() or file_path.suffix not in {".json", ".jsonl"} or file_path.stem == "ids":
             continue
 
         try:
@@ -377,7 +391,8 @@ def load_artists_from_dumps() -> list[ArtistDTO]:
     total = 0
 
     for file_path in sorted(dump_dir.rglob("*")):
-        if not file_path.is_file() or file_path.suffix not in {".json", ".jsonl"}:
+        logger.info("file_path %s", file_path)
+        if not file_path.is_file() or file_path.suffix not in {".json", ".jsonl"} or file_path.stem == "ids":
             continue
 
         try:
