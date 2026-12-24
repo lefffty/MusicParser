@@ -11,6 +11,7 @@ class TestArtistDTO:
     def test_default_values(self):
         dto = ArtistDTO()
 
+        assert isinstance(dto.id, int)
         assert dto.avatar == settings.default_artist_avatar_path
         assert dto.description == DEFAULT_DESCRIPTION == "Описания нет"
         assert dto.username == UNKNOWN_ARTIST == "Неизвестный исполнитель"
@@ -18,6 +19,7 @@ class TestArtistDTO:
 
     def test_to_dict_with_image(self):
         dto = ArtistDTO(
+            id=42,
             avatar="avatars/queen.png",
             description="British rock band",
             username="Queen",
@@ -25,6 +27,7 @@ class TestArtistDTO:
         )
 
         assert dto.to_dict() == {
+            "id": 42,
             "username": "Queen",
             "avatar": "avatars/queen.png",
             "description": "British rock band",
@@ -35,9 +38,11 @@ class TestArtistDTO:
         }
 
     def test_to_dict_without_image(self):
-        result = ArtistDTO().to_dict()
+        dto = ArtistDTO(id=42)
+        result = dto.to_dict()
 
         assert result == {
+            "id": 42,
             "username": UNKNOWN_ARTIST,
             "avatar": settings.default_artist_avatar_path,
             "description": DEFAULT_DESCRIPTION,
@@ -46,6 +51,7 @@ class TestArtistDTO:
 
     def test_from_dict_builds_artist_from_file_data(self):
         data = {
+            "id": 42,
             "username": "Queen",
             "avatar": "avatars/queen.png",
             "description": "British rock band",
@@ -55,6 +61,7 @@ class TestArtistDTO:
         result = ArtistDTO.from_dict(data)
 
         assert result == ArtistDTO(
+            id=42,
             username="Queen",
             avatar="avatars/queen.png",
             description="British rock band",
@@ -64,24 +71,25 @@ class TestArtistDTO:
     @pytest.mark.parametrize(
         ("data", "expected_username"),
         [
-            ({"name": "Queen"}, "Queen"),
-            ({"username": "", "name": "Queen"}, "Queen"),
-            ({"username": None, "name": "Queen"}, "Queen"),
-            ({"username": "Queen", "name": "Other"}, "Queen"),
+            ({"id": 1, "name": "Queen"}, "Queen"),
+            ({"id": 1, "username": "", "name": "Queen"}, "Queen"),
+            ({"id": 1, "username": None, "name": "Queen"}, "Queen"),
+            ({"id": 1, "username": "Queen", "name": "Other"}, "Queen"),
         ],
     )
     def test_from_dict_uses_username_or_name(self, data, expected_username):
         result = ArtistDTO.from_dict(data)
 
+        assert result.id == 1
         assert result.username == expected_username
         assert result.avatar == settings.default_artist_avatar_path
         assert result.description == DEFAULT_DESCRIPTION
         assert result.image is None
 
     def test_from_dict_uses_default_avatar_and_description_when_missing(self):
-        result = ArtistDTO.from_dict({"name": "Queen"})
+        result = ArtistDTO.from_dict({"id": 1, "name": "Queen"})
 
-        assert result == ArtistDTO(username="Queen")
+        assert result == ArtistDTO(id=1, username="Queen")
 
     @pytest.mark.parametrize(
         ("thumbnail_url", "expected_filename"),
@@ -98,10 +106,11 @@ class TestArtistDTO:
     ):
         avatars_folder = Path("test_assets") / "artist_avatars"
         monkeypatch.setattr(settings, "artist_avatars_folder", str(avatars_folder))
-        data = {"name": "Queen", "thumbnail_url": thumbnail_url}
+        data = {"id": 7, "name": "Queen", "thumbnail_url": thumbnail_url}
 
         result = ArtistDTO.from_dict(data, from_artist=False)
 
+        assert result.id == 7
         assert result.username == "Queen"
         assert result.avatar == (avatars_folder / expected_filename).as_posix()
         assert result.description == DEFAULT_DESCRIPTION
@@ -112,6 +121,7 @@ class TestArtistDTO:
         monkeypatch.setattr(settings, "artist_avatars_folder", str(avatars_folder))
         image_url = "https://cdn.example/queen.webp?size=large"
         data = {
+            "id": 42,
             "name": "Queen",
             "profile": "  Line one\nLine two\r\nLine three  ",
             "images": [
@@ -123,6 +133,7 @@ class TestArtistDTO:
         result = ArtistDTO.from_api(data)
 
         assert result == ArtistDTO(
+            id=42,
             username="Queen",
             avatar=(avatars_folder / "Queen.webp").as_posix(),
             description="Line oneLine twoLine three",
@@ -131,10 +142,11 @@ class TestArtistDTO:
 
     def test_from_api_without_images_uses_default_avatar(self, monkeypatch):
         monkeypatch.setattr(settings, "default_artist_avatar_path", "defaults/artist.png")
-        data = {"name": "Queen", "profile": "  British rock band  ", "images": []}
+        data = {"id": 1, "name": "Queen", "profile": "  British rock band  ", "images": []}
 
         result = ArtistDTO.from_api(data)
 
+        assert result.id == 1
         assert result.username == "Queen"
         assert result.avatar == Path("defaults/artist.png").as_posix()
         assert result.description == "British rock band"
@@ -143,7 +155,8 @@ class TestArtistDTO:
     def test_from_api_uses_images_key_default_when_it_is_missing(self, monkeypatch):
         monkeypatch.setattr(settings, "default_artist_avatar_path", "defaults/artist.png")
 
-        result = ArtistDTO.from_api({"name": "Queen", "profile": "Profile"})
+        result = ArtistDTO.from_api({"id": 1, "name": "Queen", "profile": "Profile"})
 
+        assert result.id == 1
         assert result.avatar == "defaults/artist.png"
         assert result.image is None

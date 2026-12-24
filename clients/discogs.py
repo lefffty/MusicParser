@@ -86,31 +86,37 @@ class DiscogsClient:
         page: int = DEFAULT_PAGE, 
         per_page: int = PER_PAGE, 
         **kwargs: Any
-    ) -> Sequence[ArtistDTO | type[Exception]]:
+    ) -> Sequence[tuple[ArtistDTO | type[Exception], int]]:
         results = await self._fetch_search("artist", page, per_page, **kwargs)
-        artist_ids: Generator[Sequence[int] | Any, None, None] = (data["id"] for data in results["results"])
+        artist_ids: Sequence[int] = [data["id"] for data in results["results"]]
         tasks = [self.fetch_artist(artist_id) for artist_id in artist_ids]
         detail_results = await asyncio.gather(*tasks, return_exceptions=True)
-        return [
-            ArtistDTO.from_api(data) if not isinstance(data, Exception) else Exception
-            for data in detail_results
-        ]
+        result: Sequence[tuple[ArtistDTO | type[Exception], int]] = []
+        for data, artist_id in zip(detail_results, artist_ids):
+            if isinstance(data, Exception):
+                result.append((data, artist_id))
+            else:
+                result.append((ArtistDTO.from_api(data), artist_id))
+        return result
 
     async def fetch_artist(self, artist_id: int, **kwargs: Any) -> Any:
         params: MutableMapping[str, str | int] = {**kwargs}
         url = f"https://api.discogs.com/artists/{artist_id}"
         return await self._fetch_url(url, params)
 
-    async def fetch_albums(self, page: int = DEFAULT_PAGE, per_page: int = PER_PAGE, **kwargs: Any) -> Sequence[AlbumDTO | type[Exception]]:
+    async def fetch_albums(self, page: int = DEFAULT_PAGE, per_page: int = PER_PAGE, **kwargs: Any) -> Sequence[tuple[AlbumDTO | type[Exception], int]]:
         results = await self._fetch_search("release", page, per_page, **kwargs)
-        album_ids: Generator[Sequence[int]] = (data["master_id"] for data in results["results"])
+        album_ids: Sequence[int] = [data["master_id"] for data in results["results"]]
         tasks = [self.fetch_album(album_id) for album_id in album_ids]
         detail_results = await asyncio.gather(*tasks, return_exceptions=True)
         logger.info("fetched first artist detail data: %s", json.dumps(detail_results[0]), extra={"stage": "parsing"})
-        return [
-            AlbumDTO.from_api(data) if not isinstance(data, Exception) else Exception
-            for data in detail_results
-        ]
+        result: Sequence[tuple[AlbumDTO | type[Exception], int]] = []
+        for data, album_id in zip(detail_results, album_ids):
+            if isinstance(data, Exception):
+                result.append((data, album_id))
+            else:
+                result.append((AlbumDTO.from_api(data), album_id))
+        return result
 
     async def fetch_album(self, album_id: int, **kwargs: Any) -> Any:
         params: MutableMapping[str, str | int] = {**kwargs}

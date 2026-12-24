@@ -1,7 +1,8 @@
 from collections.abc import MutableMapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any, List
+from uuid import uuid4
 from urllib.parse import urlparse
 
 from core.settings import settings
@@ -14,9 +15,7 @@ UNKNOWN_ARTIST = "Неизвестный исполнитель"
 
 @dataclass(frozen=True, slots=True)
 class ArtistDTO(ToDictMixin):
-    """
-    Класс сущности <<Исполнитель>>
-    """
+    id: int                 = field(default_factory=lambda: uuid4().int)
     avatar: str             = settings.default_artist_avatar_path
     description: str        = DEFAULT_DESCRIPTION
     username: str           = UNKNOWN_ARTIST
@@ -25,6 +24,7 @@ class ArtistDTO(ToDictMixin):
     @classmethod
     def from_dict(cls, data: dict[str, Any], from_artist: bool = True) -> "ArtistDTO":
         username = data.get("username") or data.get("name")
+        id = data["id"]
         if from_artist:
             image_data: dict[str, Any] = data.get("image", None)
             image = ImageDTO.from_dict(image_data) if image_data else None
@@ -38,6 +38,7 @@ class ArtistDTO(ToDictMixin):
             avatar = (Path(settings.artist_avatars_folder) / f"{username}{extension}").as_posix()
             image = ImageDTO.from_dict({"username": data["name"], "uri": data["thumbnail_url"]})
         return cls(
+            id=id,
             username=username,
             avatar=avatar,
             description=data.get("description", DEFAULT_DESCRIPTION),
@@ -46,6 +47,7 @@ class ArtistDTO(ToDictMixin):
 
     @classmethod
     def from_api(cls, data: MutableMapping[str, Any]):
+        id = data["id"]
         images: List[dict[str, str]] = data.get("images", [])
         username: str = data["name"]
         description: str = data["profile"].strip().replace("\n", "").replace("\r", "")
@@ -56,10 +58,11 @@ class ArtistDTO(ToDictMixin):
             image = ImageDTO(username, uri=images[0]["resource_url"])
         else:
             path = Path(settings.default_artist_avatar_path)
-        return cls(username=username, avatar=path.as_posix(), description=description, image=image)
+        return cls(id=id, username=username, avatar=path.as_posix(), description=description, image=image)
 
     def to_dict(self) -> MutableMapping[str, Any | MutableMapping[str, str] | None]:
         return {
+            "id": self.id,
             "username": self.username,
             "avatar": self.avatar,
             "description": self.description,

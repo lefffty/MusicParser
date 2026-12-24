@@ -3,13 +3,14 @@ from collections.abc import MutableMapping
 from dataclasses import dataclass, field
 from urllib.parse import urlparse
 from datetime import datetime
+from uuid import uuid4
 from pathlib import Path, PurePosixPath
 from typing import Any, List
 
 from dto.base import ToDictMixin
 from dto.genre import GenreDTO
 from dto.image import ImageDTO
-from dto.song import SongDTO, DEFAULT_DURATION
+from dto.song import SongDTO, DEFAULT_DURATION, DEFAULT_NAME
 from dto.artist import ArtistDTO
 from core.settings import settings
 from utils.duration import parse_string_to_duration
@@ -33,7 +34,7 @@ def _parse_publication_date(data: dict[str, Any]) -> datetime:
 
 
 def _parse_song(data: MutableMapping[str, Any]) -> SongDTO:
-    title = (data.get("name") or "").strip() or DEFAULT_TITLE
+    title = (data.get("title") or data.get("name") or "").strip() or DEFAULT_NAME
     duration = parse_string_to_duration(data.get("duration") or "") or DEFAULT_DURATION
     return SongDTO(
         name=title,
@@ -66,6 +67,7 @@ def _parse_songs(data: List[MutableMapping[str, Any]] | None) -> List[SongDTO]:
 
 @dataclass(frozen=True, slots=True)
 class AlbumDTO(ToDictMixin):
+    master_id: int                      = field(default_factory=lambda: uuid4().int)
     name: str                           = field(default=DEFAULT_TITLE)
     publication_date: datetime          = field(default=DEFAULT_DATE)
     cover: str                          = field(default=settings.default_album_cover_path)
@@ -79,11 +81,14 @@ class AlbumDTO(ToDictMixin):
         image_data: dict[str, Any] | None = data.get("image")
         image = ImageDTO.from_dict(image_data) if isinstance(image_data, dict) else None
         artists: List[ArtistDTO] = []
+
         for artist in (data.get("artists") or []):
             a = _parse_artist(artist, True)
             if a:
                 artists.append(a)
+
         return cls(
+            master_id=data["master_id"],
             name=data["name"],
             publication_date=_parse_publication_date(data),
             cover=data.get("cover") or settings.default_album_cover_path,
@@ -95,6 +100,8 @@ class AlbumDTO(ToDictMixin):
 
     @classmethod
     def from_api(cls: type[AlbumDTO], data: MutableMapping[str, Any]):
+        master_id: int = data["id"]
+
         raw_title = (data.get("title") or "").strip()
         name = (
             raw_title.split(" - ", 1)[1].strip()
@@ -119,6 +126,7 @@ class AlbumDTO(ToDictMixin):
                 artists.append(a)
 
         return cls(
+            master_id=master_id,
             name=name,
             publication_date=_parse_publication_date(data),
             cover=cover_path.as_posix(),
@@ -130,6 +138,7 @@ class AlbumDTO(ToDictMixin):
 
     def to_dict(self) -> MutableMapping[str, Any]:
         d: MutableMapping[str, Any] = {
+            'master_id': self.master_id,
             'name': self.name,
             'publication_date': self.publication_date.isoformat(),
             'cover': self.cover,

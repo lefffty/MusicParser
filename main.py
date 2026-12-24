@@ -3,6 +3,7 @@ import logging
 import aiohttp
 import asyncio
 from pathlib import Path
+from time import perf_counter
 from collections import defaultdict
 
 from nicegui import app, ui
@@ -10,12 +11,18 @@ from nicegui import app, ui
 from core.settings import settings
 from core.setup_logging import setup_logging
 from core.config import N_CONCURRENT, TIMEOUT, API_HEADERS, CDN_HEADERS
+from core.enums import PER_PAGES, Genres
 from db.session import get_session
 from collectors.artist import ArtistCollector
+from collectors.album import AlbumCollector
 from repositories.artist import ArtistRepository
+from repositories.album import AlbumRepository
+from repositories.genre import GenreRepository
+from repositories.song import SongRepository
 from clients.discogs import DiscogsClient
 from clients.image_downloader import ImageDownloader
 from loaders.artist import ArtistLoader
+from loaders.album import AlbumLoader
 from utils.paths import build_list_data_path, build_object_data_path
 from dto.artist import ArtistDTO
 from dto.album import AlbumDTO
@@ -35,22 +42,6 @@ if _covers_dir.exists():
 else:
     logger.warning("Covers folder does not exist: %s", _covers_dir)
 
-
-ALBUMS = [
-    {'title': 'The Dark Side of the Moon', 'artist': 'Pink Floyd', 'year': 1973, 'genre': 'Progressive Rock'},
-    {'title': 'Abbey Road', 'artist': 'The Beatles', 'year': 1969, 'genre': 'Rock'},
-    {'title': 'Thriller', 'artist': 'Michael Jackson', 'year': 1982, 'genre': 'Pop'},
-    {'title': 'Nevermind', 'artist': 'Nirvana', 'year': 1991, 'genre': 'Grunge'},
-    {'title': 'Random Access Memories', 'artist': 'Daft Punk', 'year': 2013, 'genre': 'Electronic'},
-]
-
-ARTISTS = [
-    {'name': 'The Beatles', 'country': 'United Kingdom', 'active': '1960–1970', 'genre': 'Rock'},
-    {'name': 'Pink Floyd', 'country': 'United Kingdom', 'active': '1965–1995', 'genre': 'Progressive Rock'},
-    {'name': 'Nirvana', 'country': 'United States', 'active': '1987–1994', 'genre': 'Grunge'},
-    {'name': 'Daft Punk', 'country': 'France', 'active': '1993–2021', 'genre': 'Electronic'},
-    {'name': 'Miles Davis', 'country': 'United States', 'active': '1944–1991', 'genre': 'Jazz'},
-]
 
 async def _run_artists_parse(
     mode: str, page: int, per_page: int, artist_id: int | None
@@ -92,10 +83,84 @@ async def _run_artists_parse(
             return f"Исполнитель {artist_id}: в БД {count}, аватаров {images}"
 
 
+async def _run_albums_parse(
+    mode: str,
+    page: int,
+    per_page: int,
+    genre: str | None,
+    album_id: int | None,
+) -> str:
+    timeout = aiohttp.ClientTimeout(TIMEOUT)
+    semaphore = asyncio.Semaphore(N_CONCURRENT)
+
+    async with (
+        aiohttp.ClientSession(headers=API_HEADERS, timeout=timeout) as api_session,
+        aiohttp.ClientSession(headers=CDN_HEADERS, timeout=timeout) as cdn_session,
+        get_session() as db,
+    ):
+        artist_repo = ArtistRepository(db)
+        album_repo = AlbumRepository(db)
+        genre_repo = GenreRepository(db)
+        song_repo = SongRepository(db)
+
+        image_downloader = ImageDownloader(cdn_session, semaphore)
+        client = DiscogsClient(api_session, semaphore)
+        covers_dir = Path(settings.album_covers_folder)
+        avatars_dir = Path(settings.artist_avatars_folder)
+
+        started = perf_counter()
+
+        if mode == "list":
+            path = build_list_data_path(
+                Path(settings.base_dumps_folder),
+                "albums", "list", page, per_page,
+            )
+        else:
+            path = build_object_data_path(
+                Path(settings.base_dumps_folder),
+                "albums", "detail", album_id,
+            )
+
+        loader = AlbumLoader(path)
+        collector = AlbumCollector(
+            db,
+            album_repo, artist_repo, genre_repo, song_repo,
+            client, image_downloader, loader,
+            covers_dir, avatars_dir,
+        )
+
+        if mode == "list":
+            await collector.collect(page=page, per_page=per_page, genre=genre)
+        else:
+            await collector.collect_single(album_id)
+
+        covers = await collector.download_covers()
+        avatars = await collector.download_avatars()
+        albums_count, artists_count, genres_count, songs_count = await collector.load()
+        elapsed = perf_counter() - started
+
+        if mode == "list":
+            return (
+                f"Альбомы (стр. {page}, {per_page} эл., жанр {genre or '—'}): "
+                f"в БД {albums_count} альбомов, {artists_count} исполнителей, "
+                f"{genres_count} жанров, {songs_count} песен; "
+                f"обложек {covers}, аватаров {avatars}; {elapsed:.2f} с"
+            )
+        return (
+            f"Альбом {album_id}: "
+            f"в БД {albums_count} альбомов, {artists_count} исполнителей, "
+            f"{genres_count} жанров, {songs_count} песен; "
+            f"обложек {covers}, аватаров {avatars}; {elapsed:.2f} с"
+        )
+
+
 @ui.page("/parse")
 def parse_page() -> None:
     layout()
     ui.label("Парсинг данных").classes("text-h5 q-mb-md")
+
+    per_page_values = _per_page_options()
+    default_per_page = per_page_values[0] if per_page_values else 10
 
     with ui.card().classes("w-full q-pa-md"):
         domain = ui.select(
@@ -112,21 +177,40 @@ def parse_page() -> None:
             page_inp = ui.number(
                 "Страница", value=1, min=1, step=1, precision=0
             ).classes("w-32")
-            per_page_inp = ui.number(
-                "На страницу", value=10, min=1, max=100, step=1, precision=0
+            per_page_select = ui.select(
+                label="На страницу",
+                options=per_page_values,
+                value=default_per_page,
             ).classes("w-32")
 
-        with ui.row().classes("items-end gap-4 q-mt-md") as single_row:
+        with ui.row().classes("items-end gap-4 q-mt-md") as genre_row:
+            genre_select = ui.select(
+                label="Жанр",
+                options=[g.value for g in Genres],
+                value=None,
+                clearable=True,
+            ).classes("w-64")
+
+        with ui.row().classes("items-end gap-4 q-mt-md") as artist_single_row:
             artist_id_inp = ui.number(
                 "ID исполнителя", min=1, step=1, precision=0
             ).classes("w-48")
 
+        with ui.row().classes("items-end gap-4 q-mt-md") as album_single_row:
+            album_id_inp = ui.number(
+                "ID альбома", min=1, step=1, precision=0
+            ).classes("w-48")
+
         def update_visibility() -> None:
             is_list = mode.value == "list"
+            is_albums = domain.value == "albums"
             list_row.set_visibility(is_list)
-            single_row.set_visibility(not is_list)
+            genre_row.set_visibility(is_list and is_albums)
+            artist_single_row.set_visibility(not is_list and not is_albums)
+            album_single_row.set_visibility(not is_list and is_albums)
 
         mode.on_value_change(update_visibility)
+        domain.on_value_change(update_visibility)
         update_visibility()
 
         status = ui.label("").classes("text-body2 q-mt-md")
@@ -134,23 +218,52 @@ def parse_page() -> None:
         spinner.set_visibility(False)
 
         async def on_run() -> None:
-            if domain.value != "artists":
-                ui.notify("Пока поддерживаются только исполнители", type="warning")
+            page_val = int(page_inp.value) if page_inp.value else 1
+            per_page_val = int(per_page_select.value) if per_page_select.value else default_per_page
+
+            # Валидация
+            if mode.value == "list" and domain.value == "albums" and not genre_select.value:
+                ui.notify("Выберите жанр для списка альбомов", type="warning")
                 return
-            if mode.value == "single" and not artist_id_inp.value:
-                ui.notify("Введите ID исполнителя", type="warning")
-                return
+            if mode.value == "single":
+                if domain.value == "artists" and not artist_id_inp.value:
+                    ui.notify("Введите ID исполнителя", type="warning")
+                    return
+                if domain.value == "albums" and not album_id_inp.value:
+                    ui.notify("Введите ID альбома", type="warning")
+                    return
 
             button.disable()
             status.text = "Выполняется..."
             spinner.set_visibility(True)
             try:
-                result = await _run_artists_parse(
-                    mode=mode.value,
-                    page=int(page_inp.value),
-                    per_page=int(per_page_inp.value),
-                    artist_id=int(artist_id_inp.value) if artist_id_inp.value else None,
-                )
+                if domain.value == "artists":
+                    result = await _run_artists_parse(
+                        mode=mode.value,
+                        page=page_val,
+                        per_page=per_page_val,
+                        artist_id=(
+                            int(artist_id_inp.value)
+                            if mode.value == "single" and artist_id_inp.value
+                            else None
+                        ),
+                    )
+                else:
+                    result = await _run_albums_parse(
+                        mode=mode.value,
+                        page=page_val,
+                        per_page=per_page_val,
+                        genre=(
+                            genre_select.value
+                            if mode.value == "list"
+                            else None
+                        ),
+                        album_id=(
+                            int(album_id_inp.value)
+                            if mode.value == "single" and album_id_inp.value
+                            else None
+                        ),
+                    )
                 status.text = result
                 ui.notify("Парсинг завершён", type="positive")
             except Exception as exc:
@@ -216,7 +329,7 @@ def collect_pages_info(dump_dir: Path) -> dict[int, int]:
 
 
 def load_albums_from_dumps() -> list[AlbumDTO]:
-    dump_dir = Path(settings.base_dumps_folder) / "albums" / "list"
+    dump_dir = Path(settings.base_dumps_folder) / "albums"
     if not dump_dir.exists():
         logger.warning("Dumps folder not found: %s", dump_dir)
         return []
@@ -225,7 +338,7 @@ def load_albums_from_dumps() -> list[AlbumDTO]:
     
     total = 0
 
-    for file_path in sorted(dump_dir.iterdir()):
+    for file_path in sorted(dump_dir.rglob("*")):
         if not file_path.is_file() or file_path.suffix not in {".json", ".jsonl"}:
             continue
 
@@ -254,7 +367,7 @@ def load_albums_from_dumps() -> list[AlbumDTO]:
 
 
 def load_artists_from_dumps() -> list[ArtistDTO]:
-    dump_dir = Path(settings.base_dumps_folder) / "artists" / "list"
+    dump_dir = Path(settings.base_dumps_folder) / "artists"
     if not dump_dir.exists():
         logger.warning("Dumps folder not found: %s", dump_dir)
         return []
@@ -263,7 +376,7 @@ def load_artists_from_dumps() -> list[ArtistDTO]:
     
     total = 0
 
-    for file_path in sorted(dump_dir.iterdir()):
+    for file_path in sorted(dump_dir.rglob("*")):
         if not file_path.is_file() or file_path.suffix not in {".json", ".jsonl"}:
             continue
 
@@ -292,8 +405,6 @@ def load_artists_from_dumps() -> list[ArtistDTO]:
 
 
 def _avatar_url(avatar_path: str) -> str:
-    """Превращает локальный путь из DTO в URL вида /avatars/<file>.
-    Если путь не внутри папки аватаров — возвращает пустую строку."""
     if not avatar_path:
         return ""
     p = Path(avatar_path)
@@ -305,8 +416,6 @@ def _avatar_url(avatar_path: str) -> str:
 
 
 def _cover_url(cover_path: str) -> str:
-    """Превращает локальный путь обложки в URL /covers/<file>.
-    Если путь не внутри папки обложек — возвращает '' (сработает fallback-иконка)."""
     if not cover_path:
         return ""
     p = Path(cover_path)
@@ -315,6 +424,12 @@ def _cover_url(cover_path: str) -> str:
         return f"/covers/{p.name}"
     except ValueError:
         return ""
+
+    
+def _per_page_options() -> list[int]:
+    if hasattr(PER_PAGES, "__members__"):        
+        return [int(m.value) for m in PER_PAGES]
+    return [int(p) for p in PER_PAGES]
 
 
 @ui.page("/")

@@ -1,5 +1,4 @@
-from collections.abc import Sequence
-from typing import AsyncIterator, Protocol, Any
+from typing import AsyncIterator, Protocol, Any, List
 from pathlib import Path
 
 from core.settings import settings
@@ -24,8 +23,14 @@ class BaseLoader(Protocol):
             return True
         return False
 
-    async def dump(self, instances: Sequence[Any]) -> None:
+    async def dump(self, instances: List[Any]) -> None:
         ...
 
     async def load(self) -> AsyncIterator[Any]:
+        ...
+
+    def load_ids(self) -> List[int]:
+        ...
+
+    def dump_ids(self, ids: frozenset[int]) -> None:
         ...

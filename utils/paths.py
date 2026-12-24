@@ -2,6 +2,14 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from core.enums import Domain, DumpType
+from utils.filename import sanitize_filename
+
+
+def build_ids_data_path(
+    base_dir: Path,
+    domain: Domain,
+):
+    return base_dir / domain / "ids.json"
 
 
 def build_list_data_path(
@@ -32,7 +40,6 @@ def build_image_path(
     entity_name: str,
     image_uri: str,
 ) -> Path:
-    ext = Path(urlparse(image_uri).path).suffix.lower()
-    if not ext:
-        ext = ".jpg"
-    return base_dir / f"{entity_name}{ext}"
+    ext = Path(urlparse(image_uri).path).suffix.lower() or ".jpg"
+    safe = sanitize_filename(entity_name)
+    return base_dir / f"{safe}{ext}"

@@ -26,8 +26,9 @@ HEADERS = {
     "Upgrade-Insecure-Requests": "1",
 }
 
-CDN_HEADERS = copy.deepcopy(HEADERS)
 HEADERS.update({"Authorization": f"Discogs token={settings.discogs_token}"})
+
+CDN_HEADERS = copy.deepcopy(HEADERS)
 API_HEADERS = copy.deepcopy(HEADERS)
 
 RETRYABLE_5XX = {500, 502, 503, 504}

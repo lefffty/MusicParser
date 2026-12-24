@@ -16,7 +16,6 @@ from dto.song import SongDTO
 from dto.artist import ArtistDTO
 from models.album import AlbumsAlbumartist, AlbumsAlbumsong, AlbumsAlbumgenre, AlbumsAlbum
 from utils.paths import build_image_path
-from core.settings import settings
 from core.config import DEFAULT_PAGE, PER_PAGE
 from loaders.album import AlbumLoader
 
@@ -36,6 +35,8 @@ class AlbumCollector:
         loader: AlbumLoader,
         covers_images_dir: Path,
         avatars_images_dir: Path,
+        default_artist_avatar_path: str,
+        default_album_cover_path: str
     ) -> None:
         self._session = session
         self._album_repo = album_repo
@@ -47,6 +48,13 @@ class AlbumCollector:
         self._loader = loader
         self._covers_images_dir = covers_images_dir
         self._avatars_images_dir = avatars_images_dir
+        self._default_artist_avatar_path = default_artist_avatar_path
+        self._default_album_cover_path = default_album_cover_path
+        self._album_ids: set[int] = set(self._loader.load_ids())
+
+    @property
+    def collected_album_ids(self):
+        return frozenset(self._album_ids)
 
     async def collect(self, page: int = DEFAULT_PAGE, per_page: int = PER_PAGE, **kwargs: Any):
         if self._loader.check_json_exists("albums", "list", page, per_page):
@@ -60,36 +68,40 @@ class AlbumCollector:
             )
             return
         logger.info("started collecting albums list data", extra={"stage": "parsing"})
-        dto_s = await self._client.fetch_albums(page, per_page, **kwargs)
-        good = [dto for dto in dto_s if isinstance(dto, AlbumDTO)]
-        bad = [dto for dto in dto_s if isinstance(dto, Exception)]
+        entries = await self._client.fetch_albums(page, per_page, **kwargs)
+        good = [(dto, album_id) for dto, album_id in entries if isinstance(dto, AlbumDTO)]
+        bad = [(err, album_id) for err, album_id in entries if isinstance(err, Exception)]
         if good:
-            import json
-            logger.info("started to dump retrieved data: %s", json.dumps(good[0].to_dict()), extra={"stage": "parsing"})
-            await self._loader.dump(good)
-        for err in bad:
-            logger.info("failed artist: %s", err, extra={"stage": "parsing"})
+            await self._loader.dump([dto for dto, _ in good])
+            self._album_ids.update([album_id for _, album_id in good])
+            self._loader.dump_ids(self.collected_album_ids)
+        for err, album_id in bad:
+            logger.info("failed artist: %s(album_id=%d)", err, album_id, extra={"stage": "parsing"})
 
     async def collect_single(self, album_id: int) -> None:
         if self._loader.check_json_exists("albums", "detail", None, None, album_id):
-            logger.info("album %s already collected: %s", album_id, self._loader._path)
+            logger.info("album %s already collected: %s", album_id, self._loader.path)
             return
         data = await self._client.fetch_album(album_id)
         album = AlbumDTO.from_api(data)
         await self._loader.dump([album])
         logger.info("collected single artist %s", album.name)
+        self._album_ids.add(album_id)
+        self._loader.dump_ids(self.collected_album_ids)
 
     async def _process_songs(self, album: AlbumsAlbum, songs: List[SongDTO]) -> int:
         related_songs: List[AlbumsAlbumsong] = []
-        songs_count = 0
         for data in songs:
             song = await self._song_repo.create(data)
-            songs_count += 1
             logger.info("created new song %s record", song.name)
             related_songs.append(AlbumsAlbumsong(song=song))
         await self._album_repo.add_songs(album, related_songs)
-        logger.info("add %d songs for album %s record", len(related_songs), album.name, extra={"stage": "loading"})
-        return songs_count
+        logger.info(
+            "add %d songs for album %s record", len(related_songs), 
+            album.name, 
+            extra={"stage": "loading"}
+        )
+        return len(songs)
 
     async def _process_artists(self, album: AlbumsAlbum, artists: List[ArtistDTO]) -> int:
         related_artists: List[AlbumsAlbumartist] = []
@@ -99,10 +111,17 @@ class AlbumCollector:
             if not artist:
                 artist = await self._artist_repo.create(data)
                 artists_count += 1
-                logger.info("created new artist %s record", artist.username, extra={"stage": "loading"})
+                logger.info(
+                    "created new artist %s record", artist.username,
+                      extra={"stage": "loading"}
+                )
             related_artists.append(AlbumsAlbumartist(artist=artist))
         await self._album_repo.add_artists(album, related_artists)
-        logger.info("add %d artists for album %s record", len(related_artists), album.name, extra={"stage": "loading"})
+        logger.info(
+            "add %d artists for album %s record", len(related_artists), 
+            album.name, 
+            extra={"stage": "loading"}
+        )
         return artists_count
 
     async def _process_genres(self, album: AlbumsAlbum, genres: List[GenreDTO]) -> int:
@@ -116,7 +135,12 @@ class AlbumCollector:
                 logger.info("created new genre %s record", genre.name, extra={"stage": "loading"})
             related_genres.append(AlbumsAlbumgenre(genre=genre))
         await self._album_repo.add_genres(album, related_genres)
-        logger.info("add %d genres for album %s record", len(related_genres), album.name, extra={"stage": "loading"})
+        logger.info(
+            "add %d genres for album %s record", 
+            len(related_genres),
+            album.name, 
+            extra={"stage": "loading"}
+        )
         return genres_count
 
     async def load(self) -> tuple[int, int, int, int]:
@@ -140,7 +164,7 @@ class AlbumCollector:
     async def download_covers(self) -> int:
         total = 0
         async for album in self._loader.load():
-            if album.cover != settings.default_album_cover_path:
+            if album.cover != self._default_album_cover_path:
                 logger.info("starting downloading cover for album %s from %s", album.name, album.cover)
                 dest = build_image_path(self._covers_images_dir, album.name, album.image.uri)
                 if dest.exists():
@@ -159,7 +183,7 @@ class AlbumCollector:
         async for album in self._loader.load():
             artists = album.artists
             for artist in artists:
-                if artist.avatar != settings.default_artist_avatar_path:
+                if artist.avatar != self._default_artist_avatar_path:
                     logger.info("starting downloading image for artist %s from %s", artist.username, artist.avatar)
                     dest = build_image_path(self._avatars_images_dir, artist.username, artist.image.uri)
                     if dest.exists():

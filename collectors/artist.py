@@ -22,13 +22,17 @@ class ArtistCollector(Collector):
         loader: ArtistLoader, 
         repository: ArtistRepository,
         image_downloader: ImageDownloader,
-        images_dir: Path
+        images_dir: Path,
+        artist_ids_path: Path
     ) -> None:
         self._client = client
         self._loader = loader
         self._repository = repository
         self._image_downloader = image_downloader
         self._images_dir = images_dir
+        self._artist_ids_path = artist_ids_path
+        if not self._artist_ids_path.exists():
+            self._artist_ids_path.touch()
 
     async def collect(
         self, 

@@ -7,7 +7,7 @@ from core.settings import settings
 from dto.album import (
     DEFAULT_DATE,
     DEFAULT_DURATION,
-    DEFAULT_TITLE,
+    DEFAULT_NAME,          # ← подставьте реальное имя константы из dto/album.py
     _parse_artist,
     _parse_genre,
     _parse_publication_date,
@@ -106,7 +106,7 @@ class TestParseSong:
     )
     def test_uses_defaults_for_missing_or_blank_values(self, data):
         assert _parse_song(data) == SongDTO(
-            name=DEFAULT_TITLE,
+            name=DEFAULT_NAME,
             duration=DEFAULT_DURATION,
         )
 
@@ -119,7 +119,7 @@ class TestParseSong:
     def test_uses_default_title_for_blank_name(self):
         result = _parse_song({"name": "   ", "duration": "01:00"})
 
-        assert result.name == DEFAULT_TITLE
+        assert result.name == DEFAULT_NAME
         assert result.duration == time(minute=1)
 
 
@@ -127,6 +127,7 @@ class TestParseArtist:
     def test_builds_artist_from_file_dict(self):
         image_data = {"username": "Queen", "uri": "https://cdn.example/queen.png"}
         data = {
+            "id": 42,
             "username": "Queen",
             "avatar": "avatars/queen.png",
             "description": "British rock band",
@@ -136,6 +137,7 @@ class TestParseArtist:
         result = _parse_artist(data, from_file=True)
 
         assert result == ArtistDTO(
+            id=42,
             username="Queen",
             avatar="avatars/queen.png",
             description="British rock band",
@@ -146,11 +148,12 @@ class TestParseArtist:
         avatars_folder = Path("test_assets") / "artist_avatars"
         monkeypatch.setattr(settings, "artist_avatars_folder", str(avatars_folder))
         thumbnail_url = "https://cdn.example/queen.webp?size=large"
-        data = {"name": "Queen", "thumbnail_url": thumbnail_url}
+        data = {"id": 42, "name": "Queen", "thumbnail_url": thumbnail_url}
 
         result = _parse_artist(data)
 
         assert result == ArtistDTO(
+            id=42,
             username="Queen",
             avatar=(avatars_folder / "Queen.webp").as_posix(),
             description=DEFAULT_ARTIST_DESCRIPTION,
@@ -159,7 +162,12 @@ class TestParseArtist:
 
     @pytest.mark.parametrize("item", ["Queen", "  Queen  "])
     def test_builds_artist_from_non_empty_string(self, item):
-        assert _parse_artist(item) == ArtistDTO(username="Queen")
+        result = _parse_artist(item)
+
+        assert isinstance(result, ArtistDTO)
+        assert result.username == "Queen"
+        assert result.avatar == settings.default_artist_avatar_path
+        assert result.image is None
 
     @pytest.mark.parametrize("item", [None, "", "   ", 42, ["Queen"]])
     def test_returns_none_for_unsupported_or_blank_item(self, item):
@@ -204,6 +212,7 @@ class TestParseSongs:
 
         assert result == [
             SongDTO(name="First", duration=time(minute=1, second=2)),
-            SongDTO(name=DEFAULT_TITLE),
+            SongDTO(name=DEFAULT_NAME, duration=DEFAULT_DURATION),
         ]
         assert all(isinstance(song, SongDTO) for song in result)
+    

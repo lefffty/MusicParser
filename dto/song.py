@@ -10,9 +10,6 @@ DEFAULT_DURATION = time(hour=0, minute=1, second=0)
 
 @dataclass(frozen=True, slots=True)
 class SongDTO(ToDictMixin):
-    """
-    Класс сущности <<Песня>>
-    """
     name: str       = DEFAULT_NAME
     duration: time  = DEFAULT_DURATION
 
