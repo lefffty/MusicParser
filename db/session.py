@@ -7,8 +7,8 @@ from .engine import AsyncSessionLocal
 
 
 @asynccontextmanager
-async def get_session() -> AsyncGenerator[AsyncSession, Any]:
-    async with AsyncSessionLocal() as session:
+async def get_session(autoflush: bool = False) -> AsyncGenerator[AsyncSession, Any]:
+    async with AsyncSessionLocal(autoflush=autoflush) as session:
         try:
             yield session
         except Exception:

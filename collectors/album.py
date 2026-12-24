@@ -18,6 +18,7 @@ from models.album import AlbumsAlbumartist, AlbumsAlbumsong, AlbumsAlbumgenre, A
 from utils.paths import build_image_path
 from core.config import DEFAULT_PAGE, PER_PAGE
 from loaders.album import AlbumLoader
+from loaders.artist import ArtistLoader
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +33,8 @@ class AlbumCollector:
         song_repo: SongRepository,
         client: DiscogsClient,
         image_downloader: ImageDownloader,
-        loader: AlbumLoader,
+        album_loader: AlbumLoader,
+        artist_loader: ArtistLoader,
         covers_images_dir: Path,
         avatars_images_dir: Path,
         default_artist_avatar_path: str,
@@ -45,19 +47,25 @@ class AlbumCollector:
         self._genre_repo = genre_repo
         self._client = client
         self._image_downloader = image_downloader
-        self._loader = loader
+        self._album_loader = album_loader
+        self._artist_loader = artist_loader
         self._covers_images_dir = covers_images_dir
         self._avatars_images_dir = avatars_images_dir
         self._default_artist_avatar_path = default_artist_avatar_path
         self._default_album_cover_path = default_album_cover_path
-        self._album_ids: set[int] = set(self._loader.load_ids())
+        self._album_ids: set[int] = set(self._album_loader.load_ids())
+        self._artist_ids: set[int] = set(self._artist_loader.load_ids())
+
+    @property
+    def collected_artist_ids(self):
+        return frozenset(self._artist_ids)
 
     @property
     def collected_album_ids(self):
         return frozenset(self._album_ids)
 
     async def collect(self, page: int = DEFAULT_PAGE, per_page: int = PER_PAGE, **kwargs: Any):
-        if self._loader.check_json_exists("albums", "list", page, per_page):
+        if self._album_loader.check_json_exists("albums", "list", page, per_page):
             logger.info(
                 "collecting %s %s data from page %s by %s objects was stopped: dump already exists",
                 "albums",
@@ -69,25 +77,30 @@ class AlbumCollector:
             return
         logger.info("started collecting albums list data", extra={"stage": "parsing"})
         entries = await self._client.fetch_albums(page, per_page, **kwargs)
-        good = [(dto, album_id) for dto, album_id in entries if isinstance(dto, AlbumDTO)]
+        good: List[tuple[AlbumDTO, int]] = []
+        for (dto, album_id) in entries:
+            if isinstance(dto, AlbumDTO) and album_id not in self.collected_album_ids:
+                good.append((dto, album_id))
+            else:
+                logger.info("skipping album with id %d: already in db", album_id)
         bad = [(err, album_id) for err, album_id in entries if isinstance(err, Exception)]
         if good:
-            await self._loader.dump([dto for dto, _ in good])
+            await self._album_loader.dump([dto for dto, _ in good])
             self._album_ids.update([album_id for _, album_id in good])
-            self._loader.dump_ids(self.collected_album_ids)
+            self._album_loader.dump_ids(self.collected_album_ids)
         for err, album_id in bad:
             logger.info("failed artist: %s(album_id=%d)", err, album_id, extra={"stage": "parsing"})
 
     async def collect_single(self, album_id: int) -> None:
-        if self._loader.check_json_exists("albums", "detail", None, None, album_id):
-            logger.info("album %s already collected: %s", album_id, self._loader.path)
+        if self._album_loader.check_json_exists("albums", "detail", None, None, album_id):
+            logger.info("album %s already collected: %s", album_id, self._album_loader.path)
             return
         data = await self._client.fetch_album(album_id)
         album = AlbumDTO.from_api(data)
-        await self._loader.dump([album])
+        await self._album_loader.dump([album])
         logger.info("collected single artist %s", album.name)
         self._album_ids.add(album_id)
-        self._loader.dump_ids(self.collected_album_ids)
+        self._album_loader.dump_ids(self.collected_album_ids)
 
     async def _process_songs(self, album: AlbumsAlbum, songs: List[SongDTO]) -> int:
         related_songs: List[AlbumsAlbumsong] = []
@@ -107,14 +120,15 @@ class AlbumCollector:
         related_artists: List[AlbumsAlbumartist] = []
         artists_count = 0
         for data in artists:
-            artist = await self._artist_repo.get_by_username(data.username)
-            if not artist:
+            if data.id in self.collected_artist_ids:
+                artist = await self._artist_repo.get_by_username(data.username)
+            else:
                 artist = await self._artist_repo.create(data)
                 artists_count += 1
-                logger.info(
-                    "created new artist %s record", artist.username,
-                      extra={"stage": "loading"}
-                )
+            logger.info(
+                "created new artist %s record", artist.username,
+                    extra={"stage": "loading"}
+            )
             related_artists.append(AlbumsAlbumartist(artist=artist))
         await self._album_repo.add_artists(album, related_artists)
         logger.info(
@@ -150,7 +164,7 @@ class AlbumCollector:
         total_genres = 0
         total_songs = 0
 
-        async for dto in self._loader.load():
+        async for dto in self._album_loader.load():
             async with self._session.begin():
                 album = await self._album_repo.create(dto)
                 total_albums += 1
@@ -163,7 +177,7 @@ class AlbumCollector:
 
     async def download_covers(self) -> int:
         total = 0
-        async for album in self._loader.load():
+        async for album in self._album_loader.load():
             if album.cover != self._default_album_cover_path:
                 logger.info("starting downloading cover for album %s from %s", album.name, album.cover)
                 dest = build_image_path(self._covers_images_dir, album.name, album.image.uri)
@@ -180,7 +194,7 @@ class AlbumCollector:
 
     async def download_avatars(self) -> int:
         total = 0
-        async for album in self._loader.load():
+        async for album in self._album_loader.load():
             artists = album.artists
             for artist in artists:
                 if artist.avatar != self._default_artist_avatar_path:

@@ -21,6 +21,10 @@ class ArtistLoader(BaseLoader):
         if not self._ids_path.exists():
             self._ids_path.touch(exist_ok=True)
 
+    @property
+    def path(self):
+        return self._path
+
     async def dump(self, artists: List[ArtistDTO]) -> None:
         self._path.parent.mkdir(parents=True, exist_ok=True)
         async with aiofiles.open(self._path, "w", encoding=self._encoding) as f:
@@ -40,18 +44,22 @@ class ArtistLoader(BaseLoader):
     def load_ids(self) -> List[int]:
         ids: List[int] = []
         with open(self._ids_path, "r", encoding="utf-8") as file:
-            raw = file.read()
+            try:
+                raw = file.read()
 
-            items: List[int] | Any = json.loads(raw)
+                items: List[int] | Any = json.loads(raw)
 
-            if not isinstance(items, list):
-                raise ValueError(f"expected JSON array in {self._ids_path}, got {type(items).__name__}")
+                if not isinstance(items, list):
+                    raise ValueError(f"expected JSON array in {self._ids_path}, got {type(items).__name__}")
 
-            ids.extend(items)
+                ids.extend(items)
+            except json.JSONDecodeError as e:
+                logger.error("JSONDecodeError happened during reading JSON ids file: %s", str(e))
+                return []
         logger.info("master ids was successfully collected from ids JSON file: %s", str(self._ids_path))
         return ids
 
-    def dump_ids(self, ids: List[int]) -> None:
+    def dump_ids(self, ids: frozenset[int]) -> None:
         with open(self._ids_path, "w", encoding="utf-8") as file:
-            json.dump(ids, file)
+            json.dump(list(ids), file)
         logger.info("%d album ids was dumped into file %s", len(ids), str(self._ids_path))

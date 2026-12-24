@@ -3,6 +3,7 @@ from typing import TypeAlias, Literal
 
 
 PER_PAGES = [
+   2,
    5,
    25,
    50,

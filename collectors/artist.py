@@ -20,19 +20,20 @@ class ArtistCollector(Collector):
         self, 
         client: DiscogsClient, 
         loader: ArtistLoader, 
-        repository: ArtistRepository,
+        artist_repo: ArtistRepository,
         image_downloader: ImageDownloader,
         images_dir: Path,
-        artist_ids_path: Path
     ) -> None:
         self._client = client
         self._loader = loader
-        self._repository = repository
+        self._artist_repo = artist_repo
         self._image_downloader = image_downloader
         self._images_dir = images_dir
-        self._artist_ids_path = artist_ids_path
-        if not self._artist_ids_path.exists():
-            self._artist_ids_path.touch()
+        self._artist_ids: set[int] = set(self._loader.load_ids())
+
+    @property
+    def collected_artist_ids(self) -> frozenset[int]:
+        return frozenset(self._artist_ids)
 
     async def collect(
         self, 
@@ -49,39 +50,39 @@ class ArtistCollector(Collector):
                 per_page
             )
             return
-        dto_s = await self._client.fetch_artists(page, per_page, **kwargs)
+        entries = await self._client.fetch_artists(page, per_page, **kwargs)
         logger.info("finished fetching %s %s data from page %s by %s objects", "artists", "list", page, per_page)
-        good = [dto for dto in dto_s if isinstance(dto, ArtistDTO)]
-        bad = [dto for dto in dto_s if isinstance(dto, Exception)]
+        good = [(dto, artist_id) for dto, artist_id in entries if isinstance(dto, ArtistDTO)]
+        bad = [(err, artist_id) for err, artist_id in entries if isinstance(err, Exception)]
         if good:
-            await self._loader.dump(good)
-        for err in bad:
-            logger.warning("failed artist: %s", err)
+            await self._loader.dump([dto for dto, _ in good])
+            self._artist_ids.update([artist_id for _, artist_id in good])
+            self._loader.dump_ids(self.collected_artist_ids)
+        for err, artist_id in bad:
+            logger.info("failed artist: %s(album_id=%d)", err, artist_id, extra={"stage": "parsing"})
 
     async def collect_single(self, artist_id: int) -> None:
         if self._loader.check_json_exists("artists", "detail", None, None, artist_id):
-            logger.info("artist %s already collected: %s", artist_id, self._loader._path)
+            logger.info("artist %s already collected: %s", artist_id, self._loader.path)
             return
         data = await self._client.fetch_artist(artist_id)
         artist = ArtistDTO.from_api(data)
         await self._loader.dump([artist])
         logger.info("collected single artist %s", artist.username)
+        self._artist_ids.add(artist_id)
+        self._loader.dump_ids(self.collected_artist_ids)
 
     async def load(self, batch_size: int = 20):
         count = 0
         batch: List[ArtistDTO] = []
         async for dto in self._loader.load():
-            username = dto.username
-            if await self._repository.get_by_username(username):
-                logger.info("skipping inserting artist '%s', already in db", username)
-                continue
             batch.append(dto)
             if len(batch) >= batch_size:
-                await self._repository.bulk_create(batch)
+                await self._artist_repo.bulk_create(batch)
                 count += len(batch)
                 batch.clear()
         if batch:
-            await self._repository.bulk_create(batch)
+            await self._artist_repo.bulk_create(batch)
             count += len(batch)
             batch.clear()
         return count

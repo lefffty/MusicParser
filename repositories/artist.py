@@ -43,7 +43,7 @@ class ArtistRepository:
             for kw in kw_s
         )
         self._db.add_all(instances)
-        await self._db.commit()
+        await self._db.flush()
 
     async def get_by_id(self, artist_id: int) -> Optional[ArtistArtist]:
         statement = (

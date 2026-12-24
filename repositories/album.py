@@ -2,7 +2,8 @@ from typing import List, Optional
 from pathlib import Path
 from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, exists
+from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dto.album import AlbumDTO
@@ -68,4 +69,28 @@ class AlbumRepository:
         await self._db.refresh(album, attribute_names=["albums_albumgenre"])
         album.albums_albumgenre.extend(genres)
         await self._db.flush()
-    
+
+    async def has_artist(self, album_id: int, artist_id: int) -> bool:
+        statement = (
+            select(
+                exists()
+                .where(
+                    AlbumsAlbumartist.album_id == album_id,
+                    AlbumsAlbumartist.artist_id == artist_id
+                )
+            )
+        )
+        result = await self._db.execute(statement)
+        return result.scalar_one()
+
+    async def list(self, limit: int = 100, offset: int = 0) -> List[AlbumsAlbum]:
+        statement = (
+            select(AlbumsAlbum)
+            .options(
+                selectinload(AlbumsAlbum.albums_albumartist).selectinload(AlbumsAlbumartist.artist)
+            )
+            .limit(limit)
+            .offset(offset)
+        )
+        results = await self._db.execute(statement)
+        return list(results.scalars())
